@@ -3,8 +3,7 @@ import axios, { AxiosInstance, AxiosRequestConfig } from 'axios';
 import { IUser } from '../types';
 import { getStoredItem, USER_KEY, ENTITY_KEY } from '../hooks/useStore';
 
-const BASE_URL = process.env.REACT_APP_API_URL
-  || (process.env.NODE_ENV === 'development' ? 'http://localhost:4000/api' : 'https://miva-server.vercel.app/api');
+const BASE_URL = process.env.REACT_APP_API_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:4000/api' : 'https://miva-server.vercel.app/api');
 
 const client: AxiosInstance = axios.create({
   baseURL: BASE_URL,

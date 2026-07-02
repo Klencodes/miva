@@ -201,16 +201,18 @@ const AddEditUser = () => {
   };
 
   const fetchEntities = useCallback(async () => {
-    if (storeEntities?.length > 0 || editing) return;
+    // if (storeEntities?.length > 0 || editing) return;
     try {
       setLoading(true);
       const res = await UserService.getMyEntities();
-      const entities: Entity[] = res?.results?.entities || [];
+      const entities: Entity[] = res?.results || [];
 
       // Filter out the "ALL_ENTITIES" entity
       const filteredEntities = entities.filter(
         (e: Entity) => e.uuid !== "ALL_ENTITIES",
       );
+      console.log(entities, "entities>>>>>>>>")
+      console.log(filteredEntities, "filteredEntities>>>>>>>>")
 
       setStoreEntities(filteredEntities);
     } catch (err) {
@@ -218,7 +220,7 @@ const AddEditUser = () => {
     } finally {
       setLoading(false);
     }
-  }, [storeEntities, setStoreEntities, editing]);
+  }, []);
 
   useEffect(() => {
     fetchEntities();

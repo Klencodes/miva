@@ -263,6 +263,7 @@ export interface IUpdateUserData {
 export interface Entity {
   id?: string;
   entity_id?: string;
+  parent_id?: string;
   uuid: string;
   name: string;
   branch: string;

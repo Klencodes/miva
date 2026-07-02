@@ -7,6 +7,11 @@ export interface SelectOption {
   disabled?: boolean;
 }
 
+export interface GroupedSelectOption {
+  label: string;
+  options: SelectOption[];
+}
+
 export type InputSize = "sm" | "md" | "lg";
 export type InputVariant = "default" | "filled" | "outline";
 export type InputType = "text"| "password"| "email"| "number"| "range"| "date"| "tel"| "url"| "search"| "checkbox"| "select"| "multi-select"| "time"| "textarea"| "color"| "date-range";
@@ -42,7 +47,7 @@ export interface CustomInputProps {
   max?: number;
   step?: number;
   rows?: number;
-  selectOptions?: SelectOption[];
+  selectOptions?: SelectOption[] | GroupedSelectOption[];
   selectPlaceholder?: string;
   autoApply?: boolean;
   showQuickSelect?: boolean;
@@ -814,6 +819,222 @@ const DateRangePickerPopup: React.FC<{
   );
 };
 
+// ─── Grouped Select Component ──────────────────────────────────────────────────
+
+const GroupedSelect: React.FC<{
+  id: string;
+  value: string | number;
+  options: GroupedSelectOption[];
+  placeholder?: string;
+  disabled?: boolean;
+  readonly?: boolean;
+  onChange?: (value: any) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  spacing: any;
+  prefixIcon?: React.ReactNode;
+  iconSize: string;
+  getBaseInputClasses: () => string;
+}> = ({
+  id,
+  value,
+  options,
+  placeholder = "Select...",
+  disabled = false,
+  readonly = false,
+  onChange,
+  onFocus,
+  onBlur,
+  spacing,
+  prefixIcon,
+  iconSize,
+  getBaseInputClasses,
+}) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [searchTerm, setSearchTerm] = useState("");
+
+  useEffect(() => {
+    if (!isOpen) return;
+    
+    // Focus search input when opened
+    setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 100);
+
+    const handler = (e: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setIsOpen(false);
+        setSearchTerm("");
+        onBlur?.();
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [isOpen, onBlur]);
+
+  // Find the selected option label
+  const getSelectedLabel = () => {
+    if (!value) return null;
+    
+    for (const group of options) {
+      const option = group.options.find(opt => String(opt.value) === String(value));
+      if (option) return option.label;
+    }
+    return null;
+  };
+
+  const selectedLabel = getSelectedLabel();
+
+  // Filter options based on search term
+  const filteredOptions = searchTerm
+    ? options.map(group => ({
+        ...group,
+        options: group.options.filter(opt =>
+          opt.label.toLowerCase().includes(searchTerm.toLowerCase())
+        )
+      })).filter(group => group.options.length > 0)
+    : options;
+
+  const handleSelect = (optionValue: string | number) => {
+    onChange?.(optionValue);
+    setIsOpen(false);
+    setSearchTerm("");
+    onBlur?.();
+  };
+
+  return (
+    <div ref={containerRef} className="relative w-full">
+      <div
+        className={`${getBaseInputClasses()} ${spacing.px} ${spacing.py} ${spacing.text} cursor-pointer flex items-center`}
+        style={{
+          paddingLeft: prefixIcon ? "2.5rem" : spacing.px,
+          paddingRight: "2.5rem",
+        }}
+        onClick={() => {
+          if (!disabled && !readonly) {
+            setIsOpen(!isOpen);
+            if (!isOpen) onFocus?.();
+          }
+        }}
+      >
+        {prefixIcon && (
+          <div
+            className={`absolute left-3 top-1/2 -translate-y-1/2 flex items-center justify-center ${iconSize}`}
+          >
+            {prefixIcon}
+          </div>
+        )}
+
+        {selectedLabel ? (
+          <span className="text-text truncate">{selectedLabel}</span>
+        ) : (
+          <span className="text-text-light">{placeholder}</span>
+        )}
+
+        <div
+          className={`absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center ${iconSize}`}
+        >
+          {isOpen ? (
+            <ChevronUp className={iconSize} />
+          ) : (
+            <ChevronDown className={iconSize} />
+          )}
+        </div>
+      </div>
+
+      {isOpen && (
+        <div
+          className="absolute z-50 top-full left-0 mt-1 w-full shadow-2xl rounded-md overflow-hidden"
+          style={{
+            background: "var(--card-color, #fff)",
+            border: "1px solid var(--border-color, #e5e7eb)",
+          }}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          {/* Search Input */}
+          <div
+            className="px-3 py-2 border-b border-border sticky top-0 z-20"
+            style={{
+              background: "var(--card-color, #fff)",
+            }}
+          >
+            <input
+              ref={searchInputRef}
+              type="text"
+              placeholder="Search..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full px-2 py-1.5 text-sm border border-border rounded-md outline-none focus:border-primary"
+              style={{
+                background: "var(--background-color, #f9fafb)",
+                color: "var(--text-color, #111)",
+              }}
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
+
+          {/* Options List */}
+          <div className="max-h-64 overflow-y-auto">
+            {filteredOptions.length === 0 ? (
+              <div className="px-3 py-8 text-center text-sm text-text-light">
+                {searchTerm ? "No matching options" : "No options available"}
+              </div>
+            ) : (
+              filteredOptions.map((group, groupIdx) => (
+                <div key={group.label || groupIdx}>
+                  {/* Group Header */}
+                  <div
+                    className="px-3 py-2 text-xs font-semibold uppercase tracking-wider sticky top-0 z-10"
+                    style={{
+                      background: "var(--background-color, #f9fafb)",
+                      color: "var(--text-light-color, #9ca3af)",
+                      borderBottom: "1px solid var(--border-color, #e5e7eb)",
+                    }}
+                  >
+                    {group.label}
+                  </div>
+                  
+                  {/* Group Options */}
+                  {group.options.map((option) => {
+                    const isSelected = String(option.value) === String(value);
+                    return (
+                      <div
+                        key={String(option.value)}
+                        className={`px-3 py-2.5 cursor-pointer transition-colors flex items-center gap-2 ${
+                          isSelected
+                            ? "bg-primary-10 text-primary font-medium"
+                            : "hover:bg-background-50 text-text"
+                        } ${option.disabled ? "opacity-50 cursor-not-allowed" : ""}`}
+                        onClick={() => {
+                          if (!option.disabled && !disabled) {
+                            handleSelect(option.value);
+                          }
+                        }}
+                      >
+                        <div className="flex items-center gap-2 flex-1 min-w-0">
+                          {isSelected && (
+                            <div className="w-2 h-2 rounded-full bg-primary flex-shrink-0" />
+                          )}
+                          <span className="text-sm truncate">{option.label}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 // ─── Multi-Select Component ────────────────────────────────────────────────────
 
 interface MultiSelectProps {
@@ -864,7 +1085,6 @@ const MultiSelect: React.FC<MultiSelectProps> = ({
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
   }, [isOpen, onBlur]);
-
 
   const toggleOption = (optionValue: string | number) => {
     if (disabled || readonly) return;
@@ -1018,6 +1238,12 @@ const MultiSelect: React.FC<MultiSelectProps> = ({
     </div>
   );
 };
+
+// ─── Helper function to detect grouped options ─────────────────────────────────
+
+function isGroupedOptions(options: SelectOption[] | GroupedSelectOption[]): options is GroupedSelectOption[] {
+  return options.length > 0 && 'options' in options[0];
+}
 
 // ─── Main Input Component ─────────────────────────────────────────────────────
 
@@ -1371,7 +1597,7 @@ const Input: React.FC<CustomInputProps> = ({
           <MultiSelect
             id={inputId}
             value={Array.isArray(value) ? value : []}
-            options={selectOptions}
+            options={selectOptions as SelectOption[]}
             placeholder={selectPlaceholder || placeholder || "Select options..."}
             disabled={disabled}
             readonly={readonly}
@@ -1401,6 +1627,28 @@ const Input: React.FC<CustomInputProps> = ({
 
     // For select
     if (isSelect) {
+      // Check if we have grouped options
+      if (isGroupedOptions(selectOptions)) {
+        return (
+          <GroupedSelect
+            id={inputId}
+            value={value}
+            options={selectOptions}
+            placeholder={selectPlaceholder || placeholder || "Select..."}
+            disabled={disabled}
+            readonly={readonly}
+            onChange={onChange}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
+            spacing={spacing}
+            prefixIcon={prefixIcon}
+            iconSize={iconSize}
+            getBaseInputClasses={getBaseInputClasses}
+          />
+        );
+      }
+
+      // Original flat select
       return (
         <div className="relative w-full">
           {hasPrefixIcon && (
@@ -1430,7 +1678,7 @@ const Input: React.FC<CustomInputProps> = ({
                 Select…
               </option>
             )}
-            {selectOptions.map((o, i) => (
+            {(selectOptions as SelectOption[]).map((o, i) => (
               <option key={i} value={o.value} disabled={o.disabled}>
                 {o.label}
               </option>
@@ -1679,7 +1927,7 @@ const Input: React.FC<CustomInputProps> = ({
         <MultiSelect
           id={inputId}
           value={Array.isArray(value) ? value : []}
-          options={selectOptions}
+          options={selectOptions as SelectOption[]}
           placeholder={selectPlaceholder || placeholder || "Select options..."}
           disabled={disabled}
           readonly={readonly}
@@ -1696,6 +1944,28 @@ const Input: React.FC<CustomInputProps> = ({
 
     // Select
     if (isSelect) {
+      // Check if we have grouped options
+      if (isGroupedOptions(selectOptions)) {
+        return (
+          <GroupedSelect
+            id={inputId}
+            value={value}
+            options={selectOptions}
+            placeholder={selectPlaceholder || placeholder || "Select..."}
+            disabled={disabled}
+            readonly={readonly}
+            onChange={onChange}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
+            spacing={spacing}
+            prefixIcon={prefixIcon}
+            iconSize={iconSize}
+            getBaseInputClasses={getBaseInputClasses}
+          />
+        );
+      }
+
+      // Original flat select
       return (
         <div className="relative w-full">
           {hasPrefixIcon && (
@@ -1724,7 +1994,7 @@ const Input: React.FC<CustomInputProps> = ({
                 Select…
               </option>
             )}
-            {selectOptions.map((o, i) => (
+            {(selectOptions as SelectOption[]).map((o, i) => (
               <option key={i} value={o.value} disabled={o.disabled}>
                 {o.label}
               </option>

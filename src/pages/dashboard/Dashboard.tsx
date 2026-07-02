@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import DashboardService from "../../core/services/dashboard";
 import {
   Package,
@@ -15,6 +15,7 @@ import {
   Clock,
   Activity,
   Building2,
+  Layers,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -35,6 +36,7 @@ import { DashboardStats, Entity } from "../../core/types";
 import { Input, Loader } from "../../components/common";
 import UserService from "../../core/services/user";
 import { usePageTitle } from "../../core/hooks/usePageTitle";
+import { GroupedSelectOption, SelectOption } from "../../components/common/Input";
 
 // ─── Color Palette ──────────────────────────────────────────────────────────
 const COLORS = {
@@ -64,7 +66,16 @@ const CHART_COLORS = [
   COLORS.purple,
   COLORS.pink,
   COLORS.orange,
+  COLORS.teal,
+  COLORS.indigo,
 ];
+
+// ─── Types ──────────────────────────────────────────────────────────────────
+interface GroupedEntity {
+  name: string;
+  items: Entity[];
+  isAllEntities?: boolean;
+}
 
 // ─── Empty State Component ──────────────────────────────────────────────────
 const EmptyState: React.FC<{
@@ -148,8 +159,9 @@ const Dashboard: React.FC = () => {
   const { user, entity, setEntity } = useStore();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [entities, setEntities] = useState<Entity[]>([]);
+  const [groupedEntities, setGroupedEntities] = useState<GroupedEntity[]>([]);
   const [selectedEntityId, setSelectedEntityId] = useState<string>("");
+  const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
   const [loadingEntities, setLoadingEntities] = useState(false);
 
   usePageTitle("Insights");
@@ -194,38 +206,106 @@ const Dashboard: React.FC = () => {
     },
   });
 
+  // ── Group Entities by Name ──────────────────────────────────────────────
+  const groupEntitiesByName = useCallback((entityList: Entity[]): GroupedEntity[] => {
+    // Separate ALL_ENTITIES
+    const allEntities = entityList.filter(e => e.uuid === "ALL_ENTITIES");
+    const regularEntities = entityList.filter(e => e.uuid !== "ALL_ENTITIES");
+
+    // Group regular entities by name
+    const grouped = regularEntities.reduce((acc: { [key: string]: Entity[] }, curr) => {
+      const name = curr.name || "Unnamed Entity";
+      if (!acc[name]) {
+        acc[name] = [];
+      }
+      acc[name].push(curr);
+      return acc;
+    }, {});
+
+    // Convert to GroupedEntity format
+    const groupedResult: GroupedEntity[] = Object.entries(grouped).map(([name, items]) => ({
+      name,
+      items,
+      isAllEntities: false,
+    }));
+
+    // Sort grouped entities by name
+    groupedResult.sort((a, b) => a.name.localeCompare(b.name));
+
+    // Add ALL_ENTITIES at the top
+    if (allEntities.length > 0) {
+      return [
+        {
+          name: allEntities[0].name || "All Entities",
+          items: allEntities,
+          isAllEntities: true,
+        },
+        ...groupedResult,
+      ];
+    }
+
+    return groupedResult;
+  }, []);
+
   // ── Fetch Entities ────────────────────────────────────────────────────────
   const fetchEntities = useCallback(async () => {
-  setLoadingEntities(true);
-  try {
-    const res = await UserService.getMyEntities();
-    const entityList: Entity[] = res?.results || [];
-    // Separate "ALL_ENTITIES" from the rest
-    const allEntities = entityList.filter(e => e.uuid === "ALL_ENTITIES");
-    const otherEntities = entityList.filter(e => e.uuid !== "ALL_ENTITIES");
-    
-    // Sort other entities alphabetically by name
-    const sortedOthers = otherEntities.sort((a, b) => 
-      (a.name || '').localeCompare(b.name || '')
-    );
-    
-    // Combine: "ALL_ENTITIES" first, then the rest sorted alphabetically
-    const sortedEntities = [...allEntities, ...sortedOthers];
+    setLoadingEntities(true);
+    try {
+      const res = await UserService.getMyEntities();
+      const entityList: Entity[] = res?.results || [];
+      
+      // Group entities by name
+      const grouped = groupEntitiesByName(entityList);
+      setGroupedEntities(grouped);
 
-    setEntities(sortedEntities);
-
-    // Set selected entity to current entity or first one
-    if (entity && sortedEntities.some((e) => e.uuid === entity.uuid)) {
-      setSelectedEntityId(entity.uuid);
-    } else if (sortedEntities.length > 0) {
-      setSelectedEntityId(sortedEntities[0].uuid);
+      // Set initial selection - default to ALL_ENTITIES if available
+      const allEntities = grouped.find(e => e.isAllEntities);
+      if (allEntities) {
+        setSelectedEntityId("ALL_ENTITIES");
+        setSelectedBranchId(null);
+      } else if (grouped.length > 0) {
+        setSelectedEntityId(grouped[0].name);
+        setSelectedBranchId(null);
+      }
+    } catch (err) {
+      toast.error("Error", { description: "Failed to load entities" });
+    } finally {
+      setLoadingEntities(false);
     }
-  } catch (err) {
-    toast.error("Error", { description: "Failed to load entities" });
-  } finally {
-    setLoadingEntities(false);
-  }
-}, [entity]);
+  }, [groupEntitiesByName]);
+
+  // ── Build Entity Select Options ─────────────────────────────────────────
+  const entitySelectOptions = useMemo(() => {
+    const options: GroupedSelectOption[] = [];
+
+    groupedEntities.forEach((group) => {
+      if (group.isAllEntities) {
+        // Add ALL_ENTITIES as a single option
+        options.push({
+          label: "",
+          options: [
+            {
+              value: "ALL_ENTITIES",
+              label: "All Entities Organizations",
+            }
+          ]
+        });
+      } else {
+        // Create a group for each entity with its branches
+        const branchOptions: SelectOption[] = group.items.map((item) => ({
+          value: item.uuid,
+          label: item.branch || item.name || "Unnamed Branch",
+        }));
+
+        options.push({
+          label: group.name,
+          options: branchOptions,
+        });
+      }
+    });
+
+    return options;
+  }, [groupedEntities]);
 
   // ── Fetch Dashboard Data ──────────────────────────────────────────────────
   const fetchDashboardData = useCallback(async () => {
@@ -235,9 +315,7 @@ const Dashboard: React.FC = () => {
 
       const params: any = {};
 
-      // Fix: Properly format dates for the API
       if (dateRange.start) {
-        // Use UTC date to avoid timezone issues
         const startDate = new Date(dateRange.start);
         startDate.setUTCHours(0, 0, 0, 0);
         params.date_from = startDate.toISOString();
@@ -248,11 +326,21 @@ const Dashboard: React.FC = () => {
         params.date_to = endDate.toISOString();
       }
 
-      // Add entity filter
-      if (selectedEntityId) {
-        params.entity_id = selectedEntityId;
+      // Determine which entity_id to send
+      if (selectedEntityId === "ALL_ENTITIES") {
+        // Send ALL_ENTITIES for overall stats
+        params.entity_id = "ALL_ENTITIES";
+      } else if (selectedBranchId) {
+        // Send specific branch UUID
+        params.entity_id = selectedBranchId;
+      } else if (selectedEntityId.startsWith("entity-")) {
+        // Entity level - send the first item's UUID
+        const entityName = selectedEntityId.replace("entity-", "");
+        const entityGroup = groupedEntities.find(e => e.name === entityName);
+        if (entityGroup && entityGroup.items.length > 0) {
+          params.entity_id = entityGroup.items[0].uuid;
+        }
       }
-
 
       const response = await DashboardService.getStats(
         params.date_from,
@@ -276,19 +364,19 @@ const Dashboard: React.FC = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [dateRange, selectedEntityId, loadingEntities]);
+  }, [dateRange, selectedEntityId, selectedBranchId, loadingEntities, groupedEntities]);
 
   // ── Load data on mount ────────────────────────────────────────────────────
   useEffect(() => {
     fetchEntities();
   }, [fetchEntities]);
 
-  // ── Fetch dashboard data when entity OR date range changes ────────────
+  // ── Fetch dashboard data when entity or branch changes ──────────────────
   useEffect(() => {
     if (selectedEntityId) {
       fetchDashboardData();
     }
-  }, [fetchDashboardData, selectedEntityId, dateRange]); // ← Added dateRange
+  }, [fetchDashboardData, selectedEntityId, selectedBranchId, dateRange]);
 
   // ── Listen for refresh events ──────────────────────────────────────────────
   useEffect(() => {
@@ -303,7 +391,6 @@ const Dashboard: React.FC = () => {
     };
   }, [fetchDashboardData]);
 
-
   // ── Refresh Handler ──────────────────────────────────────────────────────
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -311,22 +398,70 @@ const Dashboard: React.FC = () => {
     toast.success("Success", { description: "Dashboard refreshed" });
   };
 
-  // ── Entity Change Handler ────────────────────────────────────────────────
+  // ── Selection Handlers ──────────────────────────────────────────────────
   const handleEntityChange = (value: string) => {
-    setSelectedEntityId(value);
-    const selectedEntity = entities.find((e) => e.uuid === value);
-    if (selectedEntity && selectedEntity.uuid !== "ALL_ENTITIES") {
-      setEntity(selectedEntity);
+    console.log(value, "value>>>>")
+    if (value === "ALL_ENTITIES") {
+      setSelectedEntityId("ALL_ENTITIES");
+      setSelectedBranchId(null);
+      return;
+    }
+
+    if (value.startsWith("entity-")) {
+      setSelectedEntityId(value);
+      setSelectedBranchId(null);
+      
+      // Update store with first branch
+      const entityName = value.replace("entity-", "");
+      const entityGroup = groupedEntities.find(e => e.name === entityName);
+      console.log(entityGroup, "entityGroup><><><><><>")
+      if (entityGroup && entityGroup.items.length > 0) {
+        setEntity(entityGroup.items[0]);
+      }
+      return;
+    }
+
+    // Branch selected
+    setSelectedBranchId(value);
+    
+    // Find the entity group containing this branch
+    const foundEntity = groupedEntities.find(group => 
+      group.items.some(item => item.uuid === value)
+    );
+          console.log(foundEntity, "foundEntity><><><><><>")
+
+    if (foundEntity) {
+      const entityName = foundEntity.name;
+      setSelectedEntityId(`entity-${entityName}`);
+      
+      // Update store with selected branch
+      const branch = foundEntity.items.find(item => item.uuid === value);
+                console.log(branch, "branch><><><><><>")
+      if (branch) {
+              setSelectedEntityId(branch.uuid)
+        setEntity(branch);
+      }
     }
   };
 
-  // ── Entity Options ───────────────────────────────────────────────────────
-  const entityOptions = [
-    ...entities.map((e: Entity) => ({
-      value: e.uuid,
-      label: `${e.branch} | ${e.name}`,
-    })),
-  ];
+  // ── Get current selection label ─────────────────────────────────────────
+  const getCurrentSelectionLabel = useMemo(() => {
+    if (selectedEntityId === "ALL_ENTITIES") {
+      return "All Entities";
+    }
+    
+    if (selectedEntityId.startsWith("entity-")) {
+      const entityName = selectedEntityId.replace("entity-", "");
+      if (selectedBranchId) {
+        const entityGroup = groupedEntities.find(e => e.name === entityName);
+        const branch = entityGroup?.items.find(b => b.uuid === selectedBranchId);
+        return branch ? `${entityName} › ${branch.branch || branch.name}` : entityName;
+      }
+      return entityName;
+    }
+    
+    return "Select entity";
+  }, [groupedEntities, selectedEntityId, selectedBranchId]);
 
   // ── Loading State ────────────────────────────────────────────────────────
   if (loading) {
@@ -390,7 +525,6 @@ const Dashboard: React.FC = () => {
       bg: "bg-slate-50",
       bar: "bg-slate-400",
     },
-
     cancelled: {
       label: "Cancelled",
       icon: XCircle,
@@ -407,34 +541,33 @@ const Dashboard: React.FC = () => {
       </div>
     );
   }
+
   // ─── Render ──────────────────────────────────────────────────────────────
   return (
     <div className="space-y-6 mx-auto">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-text">Business Insigts</h1>
+          <h1 className="text-2xl font-bold text-text">Business Insights</h1>
           <p className="text-text-light text-sm">
             Welcome back, {user?.first_name || "User"}! Here's your business overview.
           </p>
         </div>
         <div className="flex items-center gap-3 w-full sm:w-auto flex-wrap">
-          {/* Entity Filter */}
-          <div className="flex-1 sm:flex-initial min-w-[180px]">
+          {/* Entity Selector - Using Input component */}
+          <div className="flex-1 sm:flex-initial min-w-[220px]">
             <Input
+              label="Select Entity"
               type="select"
-              label="Entity"
               value={selectedEntityId}
               onChange={handleEntityChange}
-              selectOptions={entityOptions}
-              selectPlaceholder={
-                loadingEntities ? "Loading..." : "Select entity"
-              }
+              selectOptions={entitySelectOptions}
+              selectPlaceholder={loadingEntities ? "Loading..." : "Select entity"}
               prefixIcon={<Building2 size={14} />}
             />
           </div>
 
-          <div className="flex-1 sm:flex-initial min-w-[200px]">
+          <div className="flex-1 sm:flex-initial min-w-[180px]">
             <Input
               label="Date Range"
               type="date-range"
@@ -457,6 +590,24 @@ const Dashboard: React.FC = () => {
             />
           </button>
         </div>
+      </div>
+
+      {/* Current Selection Badge */}
+      <div className="flex items-center gap-2 px-3 py-1.5 bg-primary-5 rounded-full w-fit">
+        <Layers className="w-3.5 h-3.5 text-primary" />
+        <span className="text-xs font-medium text-primary">
+          {getCurrentSelectionLabel}
+        </span>
+        {selectedBranchId && (
+          <span className="text-[10px] text-text-light bg-white/50 px-2 py-0.5 rounded-full">
+            Branch
+          </span>
+        )}
+        {selectedEntityId === "ALL_ENTITIES" && (
+          <span className="text-[10px] text-text-light bg-white/50 px-2 py-0.5 rounded-full">
+            All
+          </span>
+        )}
       </div>
 
       {/* Stats Grid */}
@@ -494,7 +645,7 @@ const Dashboard: React.FC = () => {
       {/* Charts Section */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Weekly Sales Chart */}
-        <div className="bg-card border border-border  p-6 shadow-sm hover:shadow-md transition-shadow duration-300">
+        <div className="bg-card border border-border p-6 shadow-sm hover:shadow-md transition-shadow duration-300">
           <div className="flex justify-between items-center mb-4">
             <div>
               <h3 className="text-sm font-semibold text-text">Weekly Sales</h3>
@@ -557,7 +708,7 @@ const Dashboard: React.FC = () => {
         </div>
 
         {/* Inventory by Type */}
-        <div className="bg-card border border-border  p-6 shadow-sm hover:shadow-md transition-shadow duration-300">
+        <div className="bg-card border border-border p-6 shadow-sm hover:shadow-md transition-shadow duration-300">
           <div className="flex justify-between items-center mb-4">
             <div>
               <h3 className="text-sm font-semibold text-text">
@@ -613,9 +764,7 @@ const Dashboard: React.FC = () => {
       {/* Invoice Status & Top Selling Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Invoice Status Card */}
-        {/* Invoice Status Card */}
         <div className="lg:col-span-1 bg-card border border-border overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-300">
-          {/* Card Header */}
           <div className="px-5 py-4 border-b border-border bg-gradient-to-br from-primary-5/15 to-transparent">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -637,7 +786,6 @@ const Dashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* Card Body */}
           <div className="p-4 space-y-3">
             {Object.keys(stats.invoice_status_breakdown).filter(
               (key) =>
@@ -652,9 +800,8 @@ const Dashboard: React.FC = () => {
               />
             ) : (
               Object.entries(stats.invoice_status_breakdown)
-                .filter(([_, data]) => data.count > 0) // Only show statuses with count > 0
+                .filter(([_, data]) => data.count > 0)
                 .sort(([statusA], [statusB]) => {
-                  // Custom sort order: paid, invoiced, partially, overdue, draft, cancelled
                   const order = [
                     "paid",
                     "invoiced",
@@ -713,8 +860,7 @@ const Dashboard: React.FC = () => {
         </div>
 
         {/* Top Selling Items Card */}
-        <div className="lg:col-span-1 bg-card border border-border  overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-300">
-          {/* Card Header */}
+        <div className="lg:col-span-1 bg-card border border-border overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-300">
           <div className="px-5 py-4 border-b border-border bg-gradient-to-br from-emerald-5/15 to-transparent">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -733,7 +879,6 @@ const Dashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* Card Body */}
           <div className="p-4 space-y-2.5">
             {stats.top_selling_items.length === 0 ? (
               <EmptyState
@@ -764,7 +909,6 @@ const Dashboard: React.FC = () => {
                 return (
                   <div key={item.id || index} className="group">
                     <div className="flex items-center gap-3">
-                      {/* Rank Badge */}
                       <div
                         className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
                           rankStyles[index] || rankStyles[4]
@@ -773,14 +917,13 @@ const Dashboard: React.FC = () => {
                         {index + 1}
                       </div>
 
-                      {/* Item Details */}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-sm font-medium text-text truncate">
                             {item.name}
                           </span>
                           <span className="text-sm font-semibold text-emerald-600 whitespace-nowrap">
-                            {entity?.currency} {item.revenue.toFixed(2)}
+                            {entity?.currency || "GHC"} {item.revenue.toFixed(2)}
                           </span>
                         </div>
                         <div className="flex items-center gap-3 mt-0.5">
@@ -806,8 +949,7 @@ const Dashboard: React.FC = () => {
         </div>
 
         {/* Recent Activity Card */}
-        <div className="lg:col-span-1 bg-card border border-border  overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-300">
-          {/* Card Header */}
+        <div className="lg:col-span-1 bg-card border border-border overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-300">
           <div className="px-5 py-4 border-b border-border bg-gradient-to-br from-indigo-5/15 to-transparent">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -826,7 +968,6 @@ const Dashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* Card Body */}
           <div className="p-4 space-y-3">
             {stats.recent_transactions.length === 0 ? (
               <EmptyState
