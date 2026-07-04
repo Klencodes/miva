@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { Button, Input } from "../../components/common";
 import {
   Building,
@@ -27,6 +27,7 @@ import {
   Square,
   Truck,
   Users,
+  Building2,
 } from "lucide-react";
 import Switch from "../../components/common/Switch";
 import { useTheme } from "../../core/contexts/ThemeProvider";
@@ -40,6 +41,8 @@ import invoiceServiceInstance from "../../core/services/invoice";
 import customerServiceInstance from "../../core/services/customer";
 import supplierServiceInstance from "../../core/services/supplier";
 import * as XLSX from 'xlsx';
+import { Entity, Branch } from "../../core/types";
+import entityService from "../../core/services/entity";
 
 interface CompanySettings {
   name: string;
@@ -62,7 +65,6 @@ interface BackupSelection {
   customers: boolean;
   suppliers: boolean;
 }
-
 
 interface TaxSettings {
   vat: number;
@@ -122,7 +124,7 @@ const SectionCard: React.FC<{
   icon?: React.ReactNode;
   children: React.ReactNode;
 }> = ({ title, subtitle, icon, children }) => (
-  <div className=" border border-border bg-card overflow-hidden">
+  <div className="border border-border bg-card overflow-hidden">
     <div className="flex items-start gap-3 px-6 py-4 border-b border-border bg-background/60">
       {icon && (
         <span className="mt-0.5 flex-shrink-0 text-primary">{icon}</span>
@@ -159,7 +161,7 @@ const TaxRow: React.FC<{
   onToggle: (v: boolean) => void;
 }> = ({ label, value, enabled, onValueChange, onToggle }) => (
   <div
-    className={`flex items-center justify-between gap-4 p-4  border transition-all duration-200 ${
+    className={`flex items-center justify-between gap-4 p-4 border transition-all duration-200 ${
       enabled
         ? "border-primary/20 bg-primary/5"
         : "border-border bg-background/40 opacity-60"
@@ -178,7 +180,7 @@ const TaxRow: React.FC<{
         min={0}
         max={100}
         step={0.1}
-        className="w-20 text-right text-sm font-mono px-2 py-1.5  border border-border bg-card text-text focus:ring-2 focus:ring-primary focus:border-primary disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+        className="w-20 text-right text-sm font-mono px-2 py-1.5 border border-border bg-card text-text focus:ring-2 focus:ring-primary focus:border-primary disabled:opacity-40 disabled:cursor-not-allowed transition-all"
       />
       <span className="text-text-light text-sm">%</span>
     </div>
@@ -194,7 +196,7 @@ const ThemeButton: React.FC<{
 }> = ({ label, icon, active, onClick }) => (
   <button
     onClick={onClick}
-    className={`relative flex flex-col items-center gap-2 p-4  border-2 transition-all duration-200 ${
+    className={`relative flex flex-col items-center gap-2 p-4 border-2 transition-all duration-200 ${
       active
         ? "border-primary bg-primary/8 shadow-md shadow-primary/10"
         : "border-border bg-background hover:border-primary/40 hover:bg-primary/3"
@@ -219,40 +221,38 @@ const ThemeButton: React.FC<{
 /* ─── Main Component ──────────────────────────────────────────── */
 
 const SettingsPage: React.FC = () => {
-
-// Helper function to flatten objects for Excel export
-const flattenObject = (obj: any, prefix = ''): any => {
-  const flattened: any = {};
-  
-  Object.keys(obj).forEach(key => {
-    const value = obj[key];
-    const newKey = prefix ? `${prefix}_${key}` : key;
+  // Helper function to flatten objects for Excel export
+  const flattenObject = (obj: any, prefix = ''): any => {
+    const flattened: any = {};
     
-    if (value && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date)) {
-      Object.assign(flattened, flattenObject(value, newKey));
-    } else {
-      flattened[newKey] = value;
-    }
-  });
-  
-  return flattened;
-};
+    Object.keys(obj).forEach(key => {
+      const value = obj[key];
+      const newKey = prefix ? `${prefix}_${key}` : key;
+      
+      if (value && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date)) {
+        Object.assign(flattened, flattenObject(value, newKey));
+      } else {
+        flattened[newKey] = value;
+      }
+    });
+    
+    return flattened;
+  };
 
-// Helper to convert array of objects to Excel-friendly format
-const prepareDataForExcel = (data: any[]): any[] => {
-  if (!data || data.length === 0) return [];
-  
-  // Check if data has nested objects, flatten if needed
-  const hasNestedObjects = data.some(item => 
-    Object.values(item).some(val => val && typeof val === 'object' && !Array.isArray(val))
-  );
-  
-  if (hasNestedObjects) {
-    return data.map(item => flattenObject(item));
-  }
-  
-  return data;
-};
+  // Helper to convert array of objects to Excel-friendly format
+  const prepareDataForExcel = (data: any[]): any[] => {
+    if (!data || data.length === 0) return [];
+    
+    const hasNestedObjects = data.some(item => 
+      Object.values(item).some(val => val && typeof val === 'object' && !Array.isArray(val))
+    );
+    
+    if (hasNestedObjects) {
+      return data.map(item => flattenObject(item));
+    }
+    
+    return data;
+  };
 
   const { theme, setTheme, resolvedTheme } = useTheme();
   const { entity, setEntity } = useStore();
@@ -261,7 +261,6 @@ const prepareDataForExcel = (data: any[]): any[] => {
   const [activeTab, setActiveTab] = useState("company");
   const [backupProgress, setBackupProgress] = useState(0);
   const [isBackingUp, setIsBackingUp] = useState(false);
-  // const [isRestoring, setIsRestoring] = useState(false);
   usePageTitle("Settings");
 
   // Backup selection state
@@ -272,7 +271,7 @@ const prepareDataForExcel = (data: any[]): any[] => {
     suppliers: true,
   });
 
-  // Company Settings
+  // Company Settings - populated from entity and its headquarters branch
   const [company, setCompany] = useState<CompanySettings>({
     name: "",
     email: "",
@@ -315,45 +314,52 @@ const prepareDataForExcel = (data: any[]): any[] => {
   });
   const [showPassword, setShowPassword] = useState(false);
 
-  // Load entity data
+  // Get the headquarters branch from entity
+  const headquartersBranch = useMemo(() => {
+    if (!entity?.branches) return null;
+    return entity.branches.find((branch: Branch) => branch.is_headquarters === true) || entity.branches[0];
+  }, [entity]);
+
+  // Load entity data from entity and its headquarters branch
   useEffect(() => {
     if (entity) {
+      // Load from entity (organisation level)
       setCompany({
         name: entity.name || "",
-        email: entity.email || "",
-        phone: entity.phone || "",
-        address: entity.address || "",
-        city: entity.city || "",
-        state: entity.state || "",
-        country: entity.country || "",
-        zip_code: entity.zip_code || "",
+        email: headquartersBranch?.email || "",
+        phone: headquartersBranch?.phone || "",
+        address: headquartersBranch?.address || "",
+        city: headquartersBranch?.city || "",
+        state: headquartersBranch?.state || "",
+        country: headquartersBranch?.country || "",
+        zip_code: headquartersBranch?.zip_code || "",
         tax_id: entity.tax_id || "",
-        currency: entity.currency || "GHS",
+        currency: company.currency || "GHS",
         registration_number: entity.registration_number || "",
-        website: entity.website || "",
+        website: headquartersBranch?.website || "",
       });
 
+      // Load tax settings from entity metadata
       if (entity.metadata) {
         const meta = entity.metadata;
         setTaxSettings({
-          vat: meta.vat || 0,
-          nhil: meta.nhil || 0,
-          getfund: meta.getfund || 0,
-          covid_levy: meta.covid_levy || 0,
+          vat: meta.vat || meta.vat_rate || 0,
+          nhil: meta.nhil || meta.nhil_rate || 0,
+          getfund: meta.getfund || meta.getfund_rate || 0,
+          covid_levy: meta.covid_levy || meta.covid_levy_rate || 0,
           vat_enabled: meta.vat_enabled !== false,
           nhil_enabled: meta.nhil_enabled !== false,
           getfund_enabled: meta.getfund_enabled !== false,
           covid_levy_enabled: meta.covid_levy_enabled !== false,
         });
         setInvoiceSettings({
-          prefix: meta.invoice_prefix || "",
-          footer_text:
-            meta.invoice_footer_text || "Thank you for your business!",
-          watermark: meta.invoice_watermark || "",
+          prefix: meta.invoice_prefix || meta.prefix || "INV",
+          footer_text: meta.invoice_footer_text || meta.footer_text || "Thank you for your business!",
+          watermark: meta.invoice_watermark || meta.watermark || "PAID",
         });
       }
     }
-  }, [entity]);
+  }, [entity, headquartersBranch]);
 
   // Handle company settings change
   const handleCompanyChange = (field: keyof CompanySettings, value: any) => {
@@ -372,7 +378,7 @@ const prepareDataForExcel = (data: any[]): any[] => {
 
   // Save all settings
   const handleSaveAll = useCallback(async () => {
-    if (!entity?.uuid) {
+    if (!entity?.id) {
       toast.error("Error", { description: "No entity selected" });
       return;
     }
@@ -380,65 +386,75 @@ const prepareDataForExcel = (data: any[]): any[] => {
     setSaving(true);
 
     try {
+      // Prepare update data
       const updateData = {
         name: company.name || "",
-        email: company.email || "",
-        phone: company.phone || "",
-        address: company.address || "",
-        city: company.city || "",
-        state: company.state || "",
-        country: company.country || "",
-        zip_code: company.zip_code || "",
         tax_id: company.tax_id || "",
-        currency: company.currency || "GHS",
         registration_number: company.registration_number || "",
-        website: company.website || "",
+        currency: company.currency || "GHS",
         metadata: {
+          // Tax settings
           vat: taxSettings.vat || 0,
+          vat_rate: taxSettings.vat || 0,
           nhil: taxSettings.nhil || 0,
+          nhil_rate: taxSettings.nhil || 0,
           getfund: taxSettings.getfund || 0,
+          getfund_rate: taxSettings.getfund || 0,
           covid_levy: taxSettings.covid_levy || 0,
+          covid_levy_rate: taxSettings.covid_levy || 0,
           vat_enabled: taxSettings.vat_enabled,
           nhil_enabled: taxSettings.nhil_enabled,
           getfund_enabled: taxSettings.getfund_enabled,
           covid_levy_enabled: taxSettings.covid_levy_enabled,
-          prefix: invoiceSettings.prefix || "",
-          invoice_prefix: invoiceSettings.prefix || "",
-          footer_text: invoiceSettings.footer_text || "",
+          
+          // Invoice settings
+          invoice_prefix: invoiceSettings.prefix || "INV",
+          prefix: invoiceSettings.prefix || "INV",
           invoice_footer_text: invoiceSettings.footer_text || "",
-          watermark: invoiceSettings.watermark || "",
+          footer_text: invoiceSettings.footer_text || "",
           invoice_watermark: invoiceSettings.watermark || "",
+          watermark: invoiceSettings.watermark || "",
         },
       };
 
+      // Update branch details if headquarters branch exists
+      if (headquartersBranch?.id) {
+        // We need to update the branch separately
+        // This would require a branch service call
+        // For now, we'll update the entity and handle branch separately
+        const branchUpdateData = {
+          email: company.email || "",
+          phone: company.phone || "",
+          address: company.address || "",
+          city: company.city || "",
+          state: company.state || "",
+          country: company.country || "",
+          zip_code: company.zip_code || "",
+          website: company.website || "",
+          currency: company.currency || "GHS",
+        };
+        
+        // You would need to call a branch update service here
+        // For now, we'll just update the entity
+        await entityService.updateBranch(headquartersBranch.id, branchUpdateData);
+      }
+
+      // Update entity
       const response = await EntityService.update(
-        entity.uuid,
+        entity.id,
         updateData,
       );
 
       if (response.success) {
         const updatedEntity = response.results;
         if (updatedEntity) {
-          setEntity(updatedEntity);
-
-          if (updatedEntity.metadata) {
-            const meta = updatedEntity.metadata;
-            setTaxSettings({
-              vat: meta.vat || 0,
-              nhil: meta.nhil || 0,
-              getfund: meta.getfund || 0,
-              covid_levy: meta.covid_levy || 0,
-              vat_enabled: meta.vat_enabled !== undefined ? meta.vat_enabled : true,
-              nhil_enabled: meta.nhil_enabled !== undefined ? meta.nhil_enabled : true,
-              getfund_enabled: meta.getfund_enabled !== undefined ? meta.getfund_enabled : true,
-              covid_levy_enabled: meta.covid_levy_enabled !== undefined ? meta.covid_levy_enabled : true,
-            });
-            setInvoiceSettings({
-              prefix: meta.prefix || meta.invoice_prefix || "",
-              footer_text: meta.footer_text || meta.invoice_footer_text || "",
-              watermark: meta.watermark || meta.invoice_watermark || "",
-            });
-          }
+          // Merge updated entity with existing data
+          const mergedEntity = {
+            ...entity,
+            ...updatedEntity,
+            branches: entity.branches || [],
+          };
+          setEntity(mergedEntity);
         }
 
         toast.success("Success", {
@@ -448,13 +464,14 @@ const prepareDataForExcel = (data: any[]): any[] => {
         throw new Error(response.message || "Failed to save settings");
       }
     } catch (error: any) {
+      console.error("Error saving settings:", error);
       toast.error("Error", {
         description: error.message || "Failed to save settings",
       });
     } finally {
       setSaving(false);
     }
-  }, [entity, setEntity, company, taxSettings, invoiceSettings]);
+  }, [entity, setEntity, company, taxSettings, invoiceSettings, headquartersBranch]);
 
   // Handle password change
   const handlePasswordChange = async () => {
@@ -473,17 +490,17 @@ const prepareDataForExcel = (data: any[]): any[] => {
     setLoading(true);
     try {
       const response = await authServiceInstance.changePassword(passwordData);
-      if(response.success){
-      toast.success("Success", {
-        description: "Password changed successfully!",
-      });
+      if (response.success) {
+        toast.success("Success", {
+          description: "Password changed successfully!",
+        });
 
-      setPasswordData({
-        current_password: "",
-        new_password: "",
-        confirm_password: "",
-      });
-    }
+        setPasswordData({
+          current_password: "",
+          new_password: "",
+          confirm_password: "",
+        });
+      }
     } catch (error: any) {
       toast.error("Error", {
         description: error.message || "Failed to change password",
@@ -606,14 +623,11 @@ const prepareDataForExcel = (data: any[]): any[] => {
     }
 
     try {
-      // Prepare data for Excel
       const excelData = prepareDataForExcel(data);
       
-      // Create workbook and worksheet
       const wb = XLSX.utils.book_new();
       const ws = XLSX.utils.json_to_sheet(excelData);
       
-      // Auto-size columns (optional)
       const colWidths = Object.keys(excelData[0] || {}).map(key => ({
         wch: Math.max(key.length, 12)
       }));
@@ -621,7 +635,6 @@ const prepareDataForExcel = (data: any[]): any[] => {
       
       XLSX.utils.book_append_sheet(wb, ws, sheetName);
       
-      // Generate Excel file
       const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
       const blob = new Blob([excelBuffer], { 
         type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
@@ -663,18 +676,6 @@ const prepareDataForExcel = (data: any[]): any[] => {
     return typeof (window as any).showDirectoryPicker === 'function';
   };
 
-  // Download Excel file to browser
-  // const downloadExcelFile = (blob: Blob, fileName: string) => {
-  //   const url = URL.createObjectURL(blob);
-  //   const link = document.createElement('a');
-  //   link.href = url;
-  //   link.download = fileName;
-  //   document.body.appendChild(link);
-  //   link.click();
-  //   document.body.removeChild(link);
-  //   URL.revokeObjectURL(url);
-  // };
-
   // Backup data to USB drive as Excel
   const handleBackupToUSB = async () => {
     if (!isFileSystemAccessSupported()) {
@@ -696,7 +697,6 @@ const prepareDataForExcel = (data: any[]): any[] => {
       setIsBackingUp(true);
       setBackupProgress(0);
 
-      // Show directory picker to select USB drive
       const directoryHandle = await (window as any).showDirectoryPicker();
       
       toast.info("Info", {
@@ -707,7 +707,6 @@ const prepareDataForExcel = (data: any[]): any[] => {
       let completedModules = 0;
       const excelBlobs: { name: string; blob: Blob }[] = [];
 
-      // Fetch and export data for each selected module to Excel
       for (const module of selectedModules) {
         try {
           toast.info("Info", {
@@ -746,68 +745,22 @@ const prepareDataForExcel = (data: any[]): any[] => {
 
       // Also export settings as Excel
       try {
-        // Export settings as a separate Excel file
         const settingsData = [
-          {
-            Setting: 'Company Name',
-            Value: company.name
-          },
-          {
-            Setting: 'Email',
-            Value: company.email
-          },
-          {
-            Setting: 'Phone',
-            Value: company.phone
-          },
-          {
-            Setting: 'Address',
-            Value: `${company.address}, ${company.city}, ${company.state}, ${company.country}`
-          },
-          {
-            Setting: 'Currency',
-            Value: company.currency
-          },
-          {
-            Setting: 'VAT Rate',
-            Value: `${taxSettings.vat}%`
-          },
-          {
-            Setting: 'NHIL Rate',
-            Value: `${taxSettings.nhil}%`
-          },
-          {
-            Setting: 'GETFund Rate',
-            Value: `${taxSettings.getfund}%`
-          },
-          {
-            Setting: 'COVID-19 Levy',
-            Value: `${taxSettings.covid_levy}%`
-          },
-          {
-            Setting: 'Invoice Prefix',
-            Value: invoiceSettings.prefix
-          },
-          {
-            Setting: 'Invoice Footer',
-            Value: invoiceSettings.footer_text
-          },
-          {
-            Setting: 'Watermark',
-            Value: invoiceSettings.watermark
-          },
-          {
-            Setting: 'Tax ID',
-            Value: company.tax_id
-          },
-          {
-            Setting: 'Registration Number',
-            Value: company.registration_number
-          },
-          {
-            Setting: 'Website',
-            Value: company.website
-          }
+          { Setting: 'Company Name', Value: company.name },
+          { Setting: 'Email', Value: company.email },
+          { Setting: 'Phone', Value: company.phone },
+          { Setting: 'Address', Value: `${company.address}, ${company.city}, ${company.state}, ${company.country}` },
+          { Setting: 'Currency', Value: company.currency },
+          { Setting: 'VAT Rate', Value: `${taxSettings.vat}%` },
+          { Setting: 'NHIL Rate', Value: `${taxSettings.nhil}%` },
+          { Setting: 'GETFund Rate', Value: `${taxSettings.getfund}%` },
+          { Setting: 'COVID-19 Levy', Value: `${taxSettings.covid_levy}%` },
+          { Setting: 'Invoice Prefix', Value: invoiceSettings.prefix },
+          { Setting: 'Invoice Footer', Value: invoiceSettings.footer_text },
+          { Setting: 'Watermark', Value: invoiceSettings.watermark },
+          { Setting: 'Tax ID', Value: company.tax_id },
+          { Setting: 'Registration Number', Value: company.registration_number },
+          { Setting: 'Website', Value: company.website }
         ];
 
         const settingsFileName = `${entity?.name || 'company'}_settings_${new Date().toISOString().split('T')[0]}.xlsx`;
@@ -824,7 +777,6 @@ const prepareDataForExcel = (data: any[]): any[] => {
 
       setBackupProgress(90);
 
-      // Save Excel files to USB
       let savedFiles = 0;
       for (const { name, blob } of excelBlobs) {
         try {
@@ -862,260 +814,6 @@ const prepareDataForExcel = (data: any[]): any[] => {
       setTimeout(() => setBackupProgress(0), 3000);
     }
   };
-
-  // // Download backup as Excel files (alternative to USB)
-  // const handleDownloadBackup = async () => {
-  //   const selectedModules = getSelectedModules();
-  //   if (selectedModules.length === 0) {
-  //     toast.warning("Warning", {
-  //       description: "Please select at least one module to backup.",
-  //     });
-  //     return;
-  //   }
-
-  //   setIsBackingUp(true);
-  //   setBackupProgress(0);
-
-  //   try {
-  //     let downloadedFiles = 0;
-  //     const totalModules = selectedModules.length;
-
-  //     for (const module of selectedModules) {
-  //       try {
-  //         toast.info("Info", {
-  //           description: `Fetching ${module.name} data...`,
-  //         });
-
-  //         const data = await module.fetchFn();
-          
-  //         if (data && data.length > 0) {
-  //           const fileName = `${entity?.name || 'company'}_${module.key}_${new Date().toISOString().split('T')[0]}.xlsx`;
-  //           const blob = exportToExcel(data, module.name, fileName);
-            
-  //           if (blob) {
-  //             downloadExcelFile(blob, fileName);
-  //             downloadedFiles++;
-  //             toast.success("Success", {
-  //               description: `Downloaded ${data.length} ${module.name} records`,
-  //             });
-  //           }
-  //         } else {
-  //           toast.warning("Warning", {
-  //             description: `No ${module.name} data found to export`,
-  //           });
-  //         }
-          
-  //         const progress = Math.round(((downloadedFiles) / totalModules) * 80) + 10;
-  //         setBackupProgress(progress);
-          
-  //       } catch (error: any) {
-  //         console.error(`Error processing ${module.name}:`, error);
-  //         toast.error("Error", {
-  //           description: `Failed to process ${module.name} data: ${error.message}`,
-  //         });
-  //       }
-  //     }
-
-  //     // Export settings as Excel
-  //     try {
-  //       const settingsData = [
-  //         { Setting: 'Company Name', Value: company.name },
-  //         { Setting: 'Email', Value: company.email },
-  //         { Setting: 'Phone', Value: company.phone },
-  //         { Setting: 'Address', Value: `${company.address}, ${company.city}, ${company.state}, ${company.country}` },
-  //         { Setting: 'Currency', Value: company.currency },
-  //         { Setting: 'VAT Rate', Value: `${taxSettings.vat}%` },
-  //         { Setting: 'NHIL Rate', Value: `${taxSettings.nhil}%` },
-  //         { Setting: 'GETFund Rate', Value: `${taxSettings.getfund}%` },
-  //         { Setting: 'COVID-19 Levy', Value: `${taxSettings.covid_levy}%` },
-  //         { Setting: 'Invoice Prefix', Value: invoiceSettings.prefix },
-  //         { Setting: 'Invoice Footer', Value: invoiceSettings.footer_text },
-  //         { Setting: 'Watermark', Value: invoiceSettings.watermark },
-  //         { Setting: 'Tax ID', Value: company.tax_id },
-  //         { Setting: 'Registration Number', Value: company.registration_number },
-  //         { Setting: 'Website', Value: company.website }
-  //       ];
-
-  //       const settingsFileName = `${entity?.name || 'company'}_settings_${new Date().toISOString().split('T')[0]}.xlsx`;
-  //       const settingsBlob = exportToExcel(settingsData, 'Settings', settingsFileName);
-  //       if (settingsBlob) {
-  //         downloadExcelFile(settingsBlob, settingsFileName);
-  //         downloadedFiles++;
-  //       }
-  //     } catch (error) {
-  //       console.error('Error exporting settings:', error);
-  //     }
-
-  //     setBackupProgress(100);
-
-  //     toast.success("Success", {
-  //       description: `Downloaded ${downloadedFiles} Excel files`,
-  //       duration: 4000,
-  //     });
-
-  //   } catch (error: any) {
-  //     console.error('Download backup error:', error);
-  //     toast.error("Error", {
-  //       description: error.message || "Failed to download backup",
-  //     });
-  //   } finally {
-  //     setIsBackingUp(false);
-  //     setTimeout(() => setBackupProgress(0), 3000);
-  //   }
-  // };
-
-  // // Restore data from USB drive - NOTE: This now only restores settings since Excel doesn't support direct data restoration
-  // const handleRestoreFromUSB = async () => {
-  //   if (!isFileSystemAccessSupported()) {
-  //     toast.error("Error", {
-  //       description: "Your browser doesn't support direct USB access. Please use Chrome or Edge.",
-  //     });
-  //     return;
-  //   }
-
-  //   try {
-  //     setIsRestoring(true);
-
-  //     // Show file picker to select backup file
-  //     const [fileHandle] = await (window as any).showOpenFilePicker({
-  //       types: [
-  //         {
-  //           description: 'Excel Files',
-  //           accept: { 
-  //             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
-  //             'application/vnd.ms-excel': ['.xls']
-  //           },
-  //         },
-  //       ],
-  //       multiple: false,
-  //     });
-
-  //     const file = await fileHandle.getFile();
-      
-  //     // Read Excel file
-  //     const arrayBuffer = await file.arrayBuffer();
-  //     const workbook = XLSX.read(arrayBuffer, { type: 'array' });
-      
-  //     // Get first sheet
-  //     const firstSheetName = workbook.SheetNames[0];
-  //     const worksheet = workbook.Sheets[firstSheetName];
-      
-  //     // Convert to JSON
-  //     const jsonData = XLSX.utils.sheet_to_json(worksheet);
-      
-  //     if (!jsonData || jsonData.length === 0) {
-  //       throw new Error("No data found in the Excel file");
-  //     }
-
-  //     toast.info("Info", {
-  //       description: `Processing settings from ${file.name}`,
-  //     });
-
-  //     // Try to extract settings from the Excel file
-  //     let settingsFound = false;
-  //     const settings: any = {};
-
-  //     jsonData.forEach((row: any) => {
-  //       if (row.Setting && row.Value !== undefined) {
-  //         settings[row.Setting] = row.Value;
-  //       }
-  //     });
-
-  //     // Update company settings if found
-  //     if (settings['Company Name']) {
-  //       setCompany(prev => ({ ...prev, name: settings['Company Name'] }));
-  //       settingsFound = true;
-  //     }
-  //     if (settings['Email']) {
-  //       setCompany(prev => ({ ...prev, email: settings['Email'] }));
-  //       settingsFound = true;
-  //     }
-  //     if (settings['Phone']) {
-  //       setCompany(prev => ({ ...prev, phone: settings['Phone'] }));
-  //       settingsFound = true;
-  //     }
-  //     if (settings['Currency']) {
-  //       setCompany(prev => ({ ...prev, currency: settings['Currency'] }));
-  //       settingsFound = true;
-  //     }
-      
-  //     // Update tax settings
-  //     if (settings['VAT Rate']) {
-  //       const vat = parseFloat(settings['VAT Rate']);
-  //       if (!isNaN(vat)) {
-  //         setTaxSettings(prev => ({ ...prev, vat }));
-  //         settingsFound = true;
-  //       }
-  //     }
-  //     if (settings['NHIL Rate']) {
-  //       const nhil = parseFloat(settings['NHIL Rate']);
-  //       if (!isNaN(nhil)) {
-  //         setTaxSettings(prev => ({ ...prev, nhil }));
-  //         settingsFound = true;
-  //       }
-  //     }
-  //     if (settings['GETFund Rate']) {
-  //       const getfund = parseFloat(settings['GETFund Rate']);
-  //       if (!isNaN(getfund)) {
-  //         setTaxSettings(prev => ({ ...prev, getfund }));
-  //         settingsFound = true;
-  //       }
-  //     }
-  //     if (settings['COVID-19 Levy']) {
-  //       const covid_levy = parseFloat(settings['COVID-19 Levy']);
-  //       if (!isNaN(covid_levy)) {
-  //         setTaxSettings(prev => ({ ...prev, covid_levy }));
-  //         settingsFound = true;
-  //       }
-  //     }
-
-  //     // Update invoice settings
-  //     if (settings['Invoice Prefix']) {
-  //       setInvoiceSettings(prev => ({ ...prev, prefix: settings['Invoice Prefix'] }));
-  //       settingsFound = true;
-  //     }
-  //     if (settings['Invoice Footer']) {
-  //       setInvoiceSettings(prev => ({ ...prev, footer_text: settings['Invoice Footer'] }));
-  //       settingsFound = true;
-  //     }
-  //     if (settings['Watermark']) {
-  //       setInvoiceSettings(prev => ({ ...prev, watermark: settings['Watermark'] }));
-  //       settingsFound = true;
-  //     }
-
-  //     // Update tax IDs
-  //     if (settings['Tax ID']) {
-  //       setCompany(prev => ({ ...prev, tax_id: settings['Tax ID'] }));
-  //       settingsFound = true;
-  //     }
-
-  //     if (settingsFound) {
-  //       // Save settings automatically
-  //       await handleSaveAll();
-        
-  //       toast.success("Success", {
-  //         description: `Settings restored from Excel file successfully!`,
-  //         duration: 5000,
-  //       });
-  //     } else {
-  //       toast.warning("Warning", {
-  //         description: "No settings found in the Excel file. Make sure it's a valid settings export.",
-  //       });
-  //     }
-
-  //   } catch (error: any) {
-  //     if (error.message?.includes('abort') || error.name === 'AbortError') {
-  //       toast.info("Info", { description: "Restore cancelled" });
-  //     } else {
-  //       console.error('Restore error:', error);
-  //       toast.error("Error", {
-  //         description: error.message || "Failed to restore settings from USB drive",
-  //       });
-  //     }
-  //   } finally {
-  //     setIsRestoring(false);
-  //   }
-  // };
 
   // Toggle backup selection
   const toggleBackupSelection = (key: keyof BackupSelection) => {
@@ -1167,7 +865,7 @@ const prepareDataForExcel = (data: any[]): any[] => {
             <select
               value={company.currency}
               onChange={(e) => handleCompanyChange("currency", e.target.value)}
-              className="w-full px-3 py-2.5 text-sm bg-card border border-border  focus:ring-2 focus:ring-primary focus:border-primary transition-all text-text"
+              className="w-full px-3 py-2.5 text-sm bg-card border border-border focus:ring-2 focus:ring-primary focus:border-primary transition-all text-text"
             >
               <option value="GHS">Ghana Cedi (GHS)</option>
               <option value="USD">US Dollar (USD)</option>
@@ -1178,6 +876,17 @@ const prepareDataForExcel = (data: any[]): any[] => {
           </div>
         </FieldGrid>
       </SectionCard>
+
+      {headquartersBranch && (
+        <SectionCard title="Headquarters Branch" subtitle="Information from the main branch" icon={<Building2 size={15} />}>
+          <div className="text-xs text-text-light space-y-1">
+            <p><span className="font-medium">Branch:</span> {headquartersBranch.name}</p>
+            <p><span className="font-medium">Email:</span> {headquartersBranch.email}</p>
+            <p><span className="font-medium">Phone:</span> {headquartersBranch.phone}</p>
+            <p><span className="font-medium">Address:</span> {headquartersBranch.address}, {headquartersBranch.city}, {headquartersBranch.state}, {headquartersBranch.country}</p>
+          </div>
+        </SectionCard>
+      )}
     </div>
   );
 
@@ -1193,8 +902,7 @@ const prepareDataForExcel = (data: any[]): any[] => {
 
     return (
       <div className="space-y-5">
-        {/* Summary pill */}
-        <div className="flex items-center justify-between px-5 py-3.5  border border-primary/20 bg-primary/5">
+        <div className="flex items-center justify-between px-5 py-3.5 border border-primary/20 bg-primary/5">
           <span className="text-sm text-text-light">Combined active tax rate</span>
           <span className="text-2xl font-bold font-mono text-primary">
             {totalActive.toFixed(2)}%
@@ -1272,7 +980,7 @@ const prepareDataForExcel = (data: any[]): any[] => {
           placeholder="Thank you for your business!"
         />
         {invoiceSettings.footer_text && (
-          <div className="mt-4 px-4 py-3  border border-dashed border-border bg-background/60">
+          <div className="mt-4 px-4 py-3 border border-dashed border-border bg-background/60">
             <p className="text-xs text-text-light mb-1 uppercase tracking-wider">Preview</p>
             <p className="text-sm text-text">{invoiceSettings.footer_text}</p>
           </div>
@@ -1309,7 +1017,6 @@ const prepareDataForExcel = (data: any[]): any[] => {
             onChange={(v: any) => setPasswordData((p) => ({ ...p, confirm_password: v }))}
           />
 
-          {/* Strength hint */}
           {passwordData.new_password && (
             <div className="space-y-1.5">
               <div className="flex gap-1">
@@ -1368,7 +1075,7 @@ const prepareDataForExcel = (data: any[]): any[] => {
             onClick={() => setTheme("system")}
           />
         </div>
-        <div className="mt-3 flex items-center justify-between px-4 py-2.5  bg-background border border-border">
+        <div className="mt-3 flex items-center justify-between px-4 py-2.5 bg-background border border-border">
           <span className="text-xs text-text-light">Active appearance</span>
           <span className="text-xs font-semibold text-text capitalize">
             {resolvedTheme}
@@ -1381,86 +1088,86 @@ const prepareDataForExcel = (data: any[]): any[] => {
 
       <SectionCard title="USB Drive Backup" subtitle="Save or restore your data directly from a USB drive" icon={<HardDrive size={15} />}>
         
-         <div className="mb-4">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-sm font-medium text-text">Select data to backup:</span>
-              <button
-                onClick={toggleAllSelections}
-                className="text-sm text-primary hover:text-primary/80 transition-colors"
-              >
-                {Object.values(backupSelection).every(v => v) ? 'Deselect All' : 'Select All'}
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                onClick={() => toggleBackupSelection('inventory')}
-                className={`flex items-center gap-3 p-3 rounded-lg border-2 transition-all duration-200 ${
-                  backupSelection.inventory
-                    ? 'border-primary bg-primary/5'
-                    : 'border-border hover:border-primary/30'
-                }`}
-              >
-                {backupSelection.inventory ? (
-                  <CheckSquare className="w-5 h-5 text-primary" />
-                ) : (
-                  <Square className="w-5 h-5 text-text-light" />
-                )}
-                <Package className="w-5 h-5 text-text-light" />
-                <span className="text-sm font-medium text-text">Inventory</span>
-              </button>
-
-              <button
-                onClick={() => toggleBackupSelection('invoices')}
-                className={`flex items-center gap-3 p-3 rounded-lg border-2 transition-all duration-200 ${
-                  backupSelection.invoices
-                    ? 'border-primary bg-primary/5'
-                    : 'border-border hover:border-primary/30'
-                }`}
-              >
-                {backupSelection.invoices ? (
-                  <CheckSquare className="w-5 h-5 text-primary" />
-                ) : (
-                  <Square className="w-5 h-5 text-text-light" />
-                )}
-                <Receipt className="w-5 h-5 text-text-light" />
-                <span className="text-sm font-medium text-text">Invoices</span>
-              </button>
-
-              <button
-                onClick={() => toggleBackupSelection('customers')}
-                className={`flex items-center gap-3 p-3 rounded-lg border-2 transition-all duration-200 ${
-                  backupSelection.customers
-                    ? 'border-primary bg-primary/5'
-                    : 'border-border hover:border-primary/30'
-                }`}
-              >
-                {backupSelection.customers ? (
-                  <CheckSquare className="w-5 h-5 text-primary" />
-                ) : (
-                  <Square className="w-5 h-5 text-text-light" />
-                )}
-                <Users className="w-5 h-5 text-text-light" />
-                <span className="text-sm font-medium text-text">Customers</span>
-              </button>
-
-              <button
-                onClick={() => toggleBackupSelection('suppliers')}
-                className={`flex items-center gap-3 p-3 rounded-lg border-2 transition-all duration-200 ${
-                  backupSelection.suppliers
-                    ? 'border-primary bg-primary/5'
-                    : 'border-border hover:border-primary/30'
-                }`}
-              >
-                {backupSelection.suppliers ? (
-                  <CheckSquare className="w-5 h-5 text-primary" />
-                ) : (
-                  <Square className="w-5 h-5 text-text-light" />
-                )}
-                <Truck className="w-5 h-5 text-text-light" />
-                <span className="text-sm font-medium text-text">Suppliers</span>
-              </button>
-            </div>
+        <div className="mb-4">
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-sm font-medium text-text">Select data to backup:</span>
+            <button
+              onClick={toggleAllSelections}
+              className="text-sm text-primary hover:text-primary/80 transition-colors"
+            >
+              {Object.values(backupSelection).every(v => v) ? 'Deselect All' : 'Select All'}
+            </button>
           </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              onClick={() => toggleBackupSelection('inventory')}
+              className={`flex items-center gap-3 p-3 rounded-lg border-2 transition-all duration-200 ${
+                backupSelection.inventory
+                  ? 'border-primary bg-primary/5'
+                  : 'border-border hover:border-primary/30'
+              }`}
+            >
+              {backupSelection.inventory ? (
+                <CheckSquare className="w-5 h-5 text-primary" />
+              ) : (
+                <Square className="w-5 h-5 text-text-light" />
+              )}
+              <Package className="w-5 h-5 text-text-light" />
+              <span className="text-sm font-medium text-text">Inventory</span>
+            </button>
+
+            <button
+              onClick={() => toggleBackupSelection('invoices')}
+              className={`flex items-center gap-3 p-3 rounded-lg border-2 transition-all duration-200 ${
+                backupSelection.invoices
+                  ? 'border-primary bg-primary/5'
+                  : 'border-border hover:border-primary/30'
+              }`}
+            >
+              {backupSelection.invoices ? (
+                <CheckSquare className="w-5 h-5 text-primary" />
+              ) : (
+                <Square className="w-5 h-5 text-text-light" />
+              )}
+              <Receipt className="w-5 h-5 text-text-light" />
+              <span className="text-sm font-medium text-text">Invoices</span>
+            </button>
+
+            <button
+              onClick={() => toggleBackupSelection('customers')}
+              className={`flex items-center gap-3 p-3 rounded-lg border-2 transition-all duration-200 ${
+                backupSelection.customers
+                  ? 'border-primary bg-primary/5'
+                  : 'border-border hover:border-primary/30'
+              }`}
+            >
+              {backupSelection.customers ? (
+                <CheckSquare className="w-5 h-5 text-primary" />
+              ) : (
+                <Square className="w-5 h-5 text-text-light" />
+              )}
+              <Users className="w-5 h-5 text-text-light" />
+              <span className="text-sm font-medium text-text">Customers</span>
+            </button>
+
+            <button
+              onClick={() => toggleBackupSelection('suppliers')}
+              className={`flex items-center gap-3 p-3 rounded-lg border-2 transition-all duration-200 ${
+                backupSelection.suppliers
+                  ? 'border-primary bg-primary/5'
+                  : 'border-border hover:border-primary/30'
+              }`}
+            >
+              {backupSelection.suppliers ? (
+                <CheckSquare className="w-5 h-5 text-primary" />
+              ) : (
+                <Square className="w-5 h-5 text-text-light" />
+              )}
+              <Truck className="w-5 h-5 text-text-light" />
+              <span className="text-sm font-medium text-text">Suppliers</span>
+            </button>
+          </div>
+        </div>
 
         {isBackingUp && (
           <div className="mb-4">
@@ -1477,18 +1184,14 @@ const prepareDataForExcel = (data: any[]): any[] => {
           </div>
         )}
 
-        <div className="flex flex-wrap justity-end gap-3">
+        <div className="flex flex-wrap justify-end gap-3">
           <Button onClick={handleBackupToUSB} disabled={isBackingUp} variant="outline" className="flex items-center gap-2">
             <Download className="w-4 h-4" />
             Backup to USB
           </Button>
-          {/* <Button onClick={handleRestoreFromUSB} disabled={isBackingUp} variant="outline" className="flex items-center gap-2">
-            <Upload className="w-4 h-4" />
-            Restore from USB
-          </Button> */}
         </div>
 
-        <div className="mt-4 flex items-start gap-2.5 px-4 py-3  bg-info-5 border border-info text-info">
+        <div className="mt-4 flex items-start gap-2.5 px-4 py-3 bg-info-5 border border-info text-info">
           <span className="text-amber-500 mt-0.5 shrink-0">⚠</span>
           <p className="text-xs text-amber-700 dark:text-amber-400 leading-relaxed">
             Make sure your USB drive is connected before starting. Backup files are saved as Excel format <span className="font-mono">(.xlsx)</span> and work best in Chrome or Edge.
@@ -1547,7 +1250,7 @@ const prepareDataForExcel = (data: any[]): any[] => {
 
           {/* Sidebar nav */}
           <nav className="lg:w-56 shrink-0">
-            <div className="lg:sticky lg:top-6 space-y-1 bg-card border border-border  p-2">
+            <div className="lg:sticky lg:top-6 space-y-1 bg-card border border-border p-2">
               {TABS.map((tab) => {
                 const Icon = tab.icon;
                 const active = activeTab === tab.id;
@@ -1555,7 +1258,7 @@ const prepareDataForExcel = (data: any[]): any[] => {
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5  text-left transition-all duration-150 group ${
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 text-left transition-all duration-150 group ${
                       active
                         ? "bg-primary text-white shadow-md shadow-primary/20"
                         : "text-text-light hover:text-text hover:bg-background"
@@ -1581,7 +1284,7 @@ const prepareDataForExcel = (data: any[]): any[] => {
           <main className="flex-1 min-w-0">
             {/* Section heading */}
             <div className="flex items-center gap-2 mb-5">
-              <div className="p-1.5  bg-primary-5">
+              <div className="p-1.5 bg-primary-5">
                 <activeTabMeta.icon className="w-4 h-4 text-primary" />
               </div>
               <div>

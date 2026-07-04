@@ -57,7 +57,7 @@ const PaymentModal = () => {
 
       // Call API to add payment
       const response = await InvoiceService.addPayment(
-        invoice.uuid,
+        invoice.id,
         paymentData,
       );
 

@@ -1,4 +1,5 @@
-import { useState, useCallback, useRef, useEffect } from "react";
+// InvoiceDetails.tsx
+import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import {
   ArrowLeft,
@@ -18,8 +19,9 @@ import {
   MapPin,
   Hash,
   Calendar,
+  Layers,
 } from "lucide-react";
-import { Invoice, InvStatus } from "../../core/types";
+import { Invoice, Branch } from "../../core/types";
 import { Button } from "../../components/common";
 import { DateFormatEnums, formatDate } from "../../core/utils/date-format";
 import PaymentHistory from "./PaymentHistory";
@@ -40,11 +42,18 @@ const InvoiceDetails = () => {
   const printRef = useRef<HTMLDivElement>(null);
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [loading, setLoading] = useState(true);
-  // const [sending, setSending] = useState(false);
   const { openModal } = useModal();
   const { entity } = useStore();
   usePageTitle("Invoice Details");
-  // Get watermark text from entity metadata
+
+  // Get branch name from invoice branch_id
+  const branchName = useMemo(() => {
+    if (!invoice?.branch_id || !entity?.branches) return null;
+    const branch = entity.branches.find((b: Branch) => b.id === invoice.branch_id);
+    return branch?.name || null;
+  }, [invoice, entity]);
+
+  // Watermark text
   const paymentWatermarkText =
     invoice?.payment_status === "paid"
       ? "PAID"
@@ -62,26 +71,22 @@ const InvoiceDetails = () => {
           ? "QUOTED"
           : "CANCELLED";
   const watermarkText = `${statusWatermarkText} ${paymentWatermarkText}`;
-  // Load invoice from navigation state or fetch by ID
+
+  // Load invoice
   useEffect(() => {
     const loadInvoice = async () => {
       setLoading(true);
-
       const stateInvoice = location.state?.invoice as Invoice;
-
       if (stateInvoice) {
         setInvoice(stateInvoice);
         setLoading(false);
         return;
       }
-
       if (id) {
         try {
           const response = await InvoiceService.getByUuid(id);
-
           if (response.success && response.results?.invoice) {
-            const invoiceData = response.results.invoice;
-            setInvoice(invoiceData);
+            setInvoice(response.results.invoice);
           } else {
             setInvoice(null);
           }
@@ -91,10 +96,8 @@ const InvoiceDetails = () => {
           toast.error("Error", { description: "Failed to load invoice" });
         }
       }
-
       setLoading(false);
     };
-
     loadInvoice();
   }, [id, location.state]);
 
@@ -102,7 +105,6 @@ const InvoiceDetails = () => {
     if (location.state?.action === "mark-paid" && invoice) {
       handleOpenPaymentModal();
     }
-    //eslint-disable-next-line
   }, [location.state?.action, invoice]);
 
   const handleBack = useCallback(() => {
@@ -115,22 +117,18 @@ const InvoiceDetails = () => {
       toast.error("Error", { description: "Print content not found" });
       return;
     }
-
     const printWindow = window.open("", "_blank", "width=800,height=600");
-
     if (!printWindow) {
       toast.error("Error", {
         description: "Please allow popups to print the invoice",
       });
       return;
     }
-
     const styles = Array.from(
       document.querySelectorAll('style, link[rel="stylesheet"]'),
     )
       .map((el) => el.outerHTML)
       .join("");
-
     const printHTML = `
       <!DOCTYPE html>
       <html>
@@ -142,8 +140,6 @@ const InvoiceDetails = () => {
             .print-area { max-width: 100%; position: relative; }
             .no-print { display: none !important; }
             .print-visible { display: block !important; }
-            
-            /* Watermark styles */
             .watermark-container {
               position: fixed;
               top: 0;
@@ -167,7 +163,6 @@ const InvoiceDetails = () => {
               font-family: Arial, sans-serif;
               text-transform: uppercase;
             }
-            
             @media print {
               body { padding: 20px; }
               .bg-gray-50 { background: #f9fafb !important; }
@@ -175,7 +170,6 @@ const InvoiceDetails = () => {
               .border { border-color: #e5e7eb !important; }
               . { border-radius: 0 !important; }
               .rounded-xl { border-radius: 0 !important; }
-              
               .watermark-container {
                 position: absolute;
               }
@@ -184,7 +178,6 @@ const InvoiceDetails = () => {
                 color: rgba(0, 0, 0, 0.05);
               }
             }
-            
             @media screen {
               .watermark-text {
                 font-size: 120px;
@@ -194,57 +187,43 @@ const InvoiceDetails = () => {
           </style>
         </head>
         <body>
-          
           <div class="print-area">
             ${printContent.innerHTML}
           </div>
         </body>
       </html>
     `;
-
     printWindow.document.write(printHTML);
     printWindow.document.close();
-
     printWindow.onload = () => {
       setTimeout(() => {
         printWindow.print();
         printWindow.close();
       }, 300);
     };
-    // eslint-disable-next-line
-  }, [invoice, watermarkText]);
+  }, [invoice]);
 
   const handleDownloadPDF = useCallback(async () => {
     if (!invoice) return;
-
     try {
-      await InvoiceService.download(
-        invoice.uuid,
-        `invoice-${invoice.number}.pdf`,
-      );
-      toast.success("Success", {
-        description: "Invoice downloaded successfully",
-      });
+      await InvoiceService.download(invoice.id, `invoice-${invoice.number}.pdf`);
+      toast.success("Success", { description: "Invoice downloaded successfully" });
     } catch (error: any) {
-      toast.error("Error", {
-        description: error.message || "Failed to download invoice",
-      });
+      toast.error("Error", { description: error.message || "Failed to download invoice" });
     }
   }, [invoice]);
 
   const handleEdit = useCallback(() => {
     if (invoice) {
-      navigate(`/invoices/edit/${invoice.uuid}`, {
-        state: { invoice },
-      });
+      navigate(`/invoices/edit/${invoice.id}`, { state: { invoice } });
     }
   }, [invoice, navigate]);
 
   const handleDuplicate = useCallback(async () => {
     if (!invoice) return;
-
     try {
       const copyData = {
+        branch_id: invoice.branch_id || (entity?.branches?.[0]?.id || ''),
         customer: {
           name: invoice.customer.name,
           email: invoice.customer.email || "",
@@ -267,99 +246,73 @@ const InvoiceDetails = () => {
         date: new Date().toISOString(),
         discount_type: invoice.discount_type || "percentage",
         discount_rate: invoice.discount_rate || 0,
-        vat_rate: invoice.vat_rate || 12.5,
+        vat: invoice.vat || 0,
         notes: `Duplicate of ${invoice.number}${invoice.notes ? ` - ${invoice.notes}` : ""}`,
         terms: invoice.terms || "Due on Receipt",
         currency: invoice.currency || "GHC",
-        status: "draft" as InvStatus,
+        status: "draft" as any,
         payments: [],
         amount_paid: 0,
       };
-
       const response = await InvoiceService.create(copyData);
-
       if (response.success) {
-        toast.success("Success", {
-          description: `Invoice ${invoice.number} duplicated successfully`,
-        });
-        navigate(`/invoices/${response.results.invoice.uuid}`);
+        toast.success("Success", { description: `Invoice ${invoice.number} duplicated successfully` });
+        navigate(`/invoices/${response.results.invoice.id}`);
       }
     } catch (error: any) {
       console.error("Error duplicating invoice:", error);
-      toast.error("Error", {
-        description: error.message || "Failed to duplicate invoice",
-      });
+      toast.error("Error", { description: error.message || "Failed to duplicate invoice" });
     }
-    // eslint-disable-next-line
-  }, [invoice, navigate]);
+  }, [invoice, navigate, entity]);
 
   const handleSendEmail = useCallback(async () => {
     if (!invoice) return;
-
     try {
       const result = await openModal(SendInvoiceModal, {
         data: { invoice },
         side: "right",
         size: "md",
       });
-
       if (result?.success) {
-        // Optionally update invoice status or show success
-        toast.success("Success", {
-          description: `Invoice sent to ${invoice.customer.email || "customer"}`,
-        });
+        toast.success("Success", { description: `Invoice sent to ${invoice.customer.email || "customer"}` });
       }
     } catch (error: any) {
       console.error("Error sending invoice:", error);
-      toast.error("Error", {
-        description: error.message || "Failed to send invoice",
-      });
+      toast.error("Error", { description: error.message || "Failed to send invoice" });
     }
   }, [invoice, openModal]);
 
   const handleOpenPaymentModal = useCallback(async () => {
     if (!invoice) return;
-
     try {
       const result = await openModal(PaymentModal, {
         data: { invoice },
         side: "right",
         size: "xl",
       });
-
       if (result?.success) {
-        const response = await InvoiceService.getByUuid(invoice.uuid);
+        const response = await InvoiceService.getByUuid(invoice.id);
         if (response.success && response.results?.invoice) {
           setInvoice(response.results.invoice);
-          toast.success("Success", {
-            description: "Payment added successfully",
-          });
+          toast.success("Success", { description: "Payment added successfully" });
         }
       }
     } catch (error: any) {
       console.error("Error opening payment modal:", error);
-      toast.error("Error", {
-        description: error.message || "Failed to process payment",
-      });
+      toast.error("Error", { description: error.message || "Failed to process payment" });
     }
   }, [invoice, openModal]);
 
   const handleOpenDeleteModal = useCallback(async () => {
     if (!invoice) return;
-
     try {
-      const result = await openModal(DeleteModal, {
-        data: invoice,
-      });
-
+      const result = await openModal(DeleteModal, { data: invoice });
       if (result?.success) {
         navigate("/invoices");
       }
     } catch (error: any) {
       console.error("Error opening delete modal:", error);
-      toast.error("Error", {
-        description: error.message || "Failed to open delete modal",
-      });
+      toast.error("Error", { description: error.message || "Failed to open delete modal" });
     }
   }, [invoice, openModal, navigate]);
 
@@ -372,9 +325,7 @@ const InvoiceDetails = () => {
     };
     const configItem = config[status as keyof typeof config] || config.draft;
     return (
-      <span
-        className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${configItem.color}`}
-      >
+      <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${configItem.color}`}>
         {configItem.label}
       </span>
     );
@@ -389,9 +340,7 @@ const InvoiceDetails = () => {
     };
     const configItem = config[status as keyof typeof config] || config.Unpaid;
     return (
-      <span
-        className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${configItem.color}`}
-      >
+      <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${configItem.color}`}>
         {configItem.label}
       </span>
     );
@@ -399,11 +348,7 @@ const InvoiceDetails = () => {
 
   const getPaymentMethod = (invoice: Invoice | null): string => {
     if (!invoice) return "Cash";
-    if (
-      invoice.payments &&
-      Array.isArray(invoice.payments) &&
-      invoice.payments.length > 0
-    ) {
+    if (invoice.payments && Array.isArray(invoice.payments) && invoice.payments.length > 0) {
       return invoice.payments[0].method || "Cash";
     }
     return "Cash";
@@ -432,16 +377,9 @@ const InvoiceDetails = () => {
       <div className="flex items-center justify-center min-h-[60vh]">
         <div className="text-center">
           <AlertCircle className="w-16 h-16 text-text-light mx-auto mb-4" />
-          <h2 className="text-2xl font-semibold text-text-light">
-            Invoice Not Found
-          </h2>
-          <p className="text-text-light mt-2 text-sm">
-            The invoice you're looking for doesn't exist.
-          </p>
-          <button
-            onClick={handleBack}
-            className="mt-4 px-6 py-2 bg-primary text-white hover:opacity-90 transition-colors  text-sm"
-          >
+          <h2 className="text-2xl font-semibold text-text-light">Invoice Not Found</h2>
+          <p className="text-text-light mt-2 text-sm">The invoice you're looking for doesn't exist.</p>
+          <button onClick={handleBack} className="mt-4 px-6 py-2 bg-primary text-white hover:opacity-90 transition-colors text-sm">
             Back to Invoices
           </button>
         </div>
@@ -450,15 +388,8 @@ const InvoiceDetails = () => {
   }
 
   const canEdit = invoice.status === "draft" || invoice.status === "quoted";
-  const canDelete =
-    invoice.status === "draft" ||
-    invoice.status === "quoted" ||
-    invoice.status === "cancelled";
-  const canMakePayment =
-    (invoice.payment_status === "partially" ||
-      invoice.payment_status === "overdue" ||
-      invoice.payment_status === "unpaid") &&
-    invoice.remaining_balance > 0;
+  const canDelete = invoice.status === "draft" || invoice.status === "quoted" || invoice.status === "cancelled";
+  const canMakePayment = (invoice.payment_status === "partially" || invoice.payment_status === "overdue" || invoice.payment_status === "unpaid") && invoice.remaining_balance > 0;
   const isCancelled = invoice.status === "cancelled";
   const isPaid = invoice.payment_status === "paid";
   const paymentMethod = getPaymentMethod(invoice);
@@ -467,30 +398,28 @@ const InvoiceDetails = () => {
   return (
     <div className="p-4 md:p-6 bg-background min-h-screen">
       <div className="max-w-6xl mx-auto">
-        {/* Header - Hidden when printing */}
+        {/* Header */}
         <div className="bg-card border border-border rounded-xl shadow-sm p-4 mb-4 no-print">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
             <div className="flex items-center gap-3">
-              <button
-                onClick={handleBack}
-                className="p-1.5 hover:bg-background  transition-colors"
-              >
+              <button onClick={handleBack} className="p-1.5 hover:bg-background transition-colors">
                 <ArrowLeft className="w-4 h-4 text-text-light" />
               </button>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-lg font-bold text-text">
-                    {invoice.number}
-                  </h1>
+                  <h1 className="text-lg font-bold text-text">{invoice.number}</h1>
                   {getStatusBadge(invoice.status)}
                   {getPaymentStatusBadge(paymentStatus)}
                 </div>
-                <p className="text-xs text-text-light mt-0.5">
-                  {formatDate(
-                    new Date(invoice.created_at),
-                    DateFormatEnums.DATE_TIME_SHORT,
+                <div className="flex items-center gap-3 text-xs text-text-light mt-0.5">
+                  <span>{formatDate(new Date(invoice.created_at), DateFormatEnums.DATE_TIME_SHORT)}</span>
+                  {branchName && (
+                    <span className="flex items-center gap-1">
+                      <Layers className="w-3 h-3" />
+                      {branchName}
+                    </span>
                   )}
-                </p>
+                </div>
               </div>
             </div>
 
@@ -502,59 +431,28 @@ const InvoiceDetails = () => {
                     Make Payment
                   </Button>
                 )}
-
                 {invoice.customer.email && (
-                  <Button
-                    onClick={handleSendEmail}
-                    variant="ghost"
-                    // disabled={sending}
-                    className="px-3 py-1.5 text-xs"
-                  >
+                  <Button onClick={handleSendEmail} variant="ghost" className="px-3 py-1.5 text-xs">
                     <Send className="w-3 h-3" />
-                    {"Email"}
+                    Email
                   </Button>
                 )}
-
-                <Button
-                  onClick={handlePrint}
-                  variant="ghost"
-                  className="px-3 py-1.5 text-xs"
-                >
+                <Button onClick={handlePrint} variant="ghost" className="px-3 py-1.5 text-xs">
                   <Printer className="w-3 h-3" />
                 </Button>
-
-                <Button
-                  onClick={handleDownloadPDF}
-                  variant="ghost"
-                  className="px-3 py-1.5 text-xs"
-                >
+                <Button onClick={handleDownloadPDF} variant="ghost" className="px-3 py-1.5 text-xs">
                   <Download className="w-3 h-3" />
                 </Button>
-
-                <Button
-                  variant="ghost"
-                  onClick={handleDuplicate}
-                  className="px-3 py-1.5 text-xs"
-                >
+                <Button variant="ghost" onClick={handleDuplicate} className="px-3 py-1.5 text-xs">
                   <Copy className="w-3 h-3" />
                 </Button>
-
                 {canEdit && (
-                  <Button
-                    variant="info"
-                    onClick={handleEdit}
-                    className="px-3 py-1.5 text-xs"
-                  >
+                  <Button variant="info" onClick={handleEdit} className="px-3 py-1.5 text-xs">
                     <Edit className="w-3 h-3" />
                   </Button>
                 )}
-
                 {canDelete && (
-                  <Button
-                    onClick={handleOpenDeleteModal}
-                    variant="danger"
-                    className="px-3 py-1.5 text-xs"
-                  >
+                  <Button onClick={handleOpenDeleteModal} variant="danger" className="px-3 py-1.5 text-xs">
                     <Trash2 className="w-3 h-3" />
                   </Button>
                 )}
@@ -563,12 +461,9 @@ const InvoiceDetails = () => {
           </div>
         </div>
 
-        {/* Invoice Content - Print Area with Watermark */}
-        <div
-          ref={printRef}
-          className="bg-white border border-border rounded-xl shadow-sm overflow-hidden print:shadow-none print:border print:rounded-none relative"
-        >
-          {/* Watermark - Diagonal on A4 */}
+        {/* Invoice Content */}
+        <div ref={printRef} className="bg-white border border-border rounded-xl shadow-sm overflow-hidden print:shadow-none print:border print:rounded-none relative">
+          {/* Watermark */}
           {watermarkText && (
             <div className="watermark-container absolute inset-0 pointer-events-none overflow-hidden print:block hidden">
               <div className="watermark-text absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-45 text-[80px] font-bold text-black/5 whitespace-nowrap tracking-[8px] uppercase print:text-[100px] print:text-black/5 select-none">
@@ -582,31 +477,21 @@ const InvoiceDetails = () => {
               {/* Invoice Header */}
               <div className="flex flex-wrap justify-between items-start gap-4 pb-2 border-b-2 border-border">
                 <div>
-                  <h2 className="text-2xl font-bold text-text tracking-tight">
-                    INVOICE
-                  </h2>
+                  <h2 className="text-2xl font-bold text-text tracking-tight">INVOICE</h2>
                   <div className="mt-1">
-                    <span className="text-sm text-text-light">
-                      # {invoice.number}
-                    </span>
+                    <span className="text-sm text-text-light"># {invoice.number}</span>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-x-8 gap-y-1 text-sm">
                   <span className="text-text-light">Date</span>
                   <span className="text-text font-medium text-right">
-                    {formatDate(
-                      new Date(invoice.date),
-                      DateFormatEnums.MEDIUM_DATE,
-                    )}
+                    {formatDate(new Date(invoice.date), DateFormatEnums.MEDIUM_DATE)}
                   </span>
                   {invoice.due_date && (
                     <>
                       <span className="text-text-light">Due Date</span>
                       <span className="text-text font-medium text-right">
-                        {formatDate(
-                          new Date(invoice.due_date),
-                          DateFormatEnums.MEDIUM_DATE,
-                        )}
+                        {formatDate(new Date(invoice.due_date), DateFormatEnums.MEDIUM_DATE)}
                       </span>
                     </>
                   )}
@@ -615,17 +500,14 @@ const InvoiceDetails = () => {
 
               {/* Company, Customer Side by Side */}
               <div className="flex flex-col md:flex-row justify-between gap-6 md:gap-8 py-4 border-b border-border print:flex-row print:gap-8">
-                {/* Company Info - Left */}
                 <div className="flex-1">
                   <h3 className="text-xs font-semibold text-text-light uppercase tracking-wider mb-2 flex items-center gap-2">
                     <Building2 className="w-3 h-3" />
                     Company
                   </h3>
                   <div className="space-y-1.5">
-                    <p className="font-semibold text-text">
-                      {entity?.name || "N/A"}
-                    </p>
-                    {entity?.address && (
+                    <p className="font-semibold text-text">{entity?.name || "N/A"}</p>
+                    {/* {entity?.address && (
                       <p className="text-text-light text-sm flex items-start gap-2">
                         <MapPin className="w-3 h-3 mt-0.5 flex-shrink-0" />
                         <span>{entity.address}</span>
@@ -644,11 +526,10 @@ const InvoiceDetails = () => {
                           {entity.phone}
                         </p>
                       )}
-                    </div>
+                    </div> */}
                   </div>
                 </div>
 
-                {/* Bill To - Right */}
                 <div className="flex-1 flex flex-col">
                   <div className="max-w-md w-full">
                     <h3 className="text-xs font-semibold text-text-light uppercase tracking-wider mb-3 flex items-center justify-end gap-2">
@@ -656,13 +537,9 @@ const InvoiceDetails = () => {
                       <MapPin className="w-3 h-3" />
                     </h3>
                     <div className="space-y-1.5 text-right">
-                      <p className="font-semibold text-text">
-                        {invoice.customer.name}
-                      </p>
+                      <p className="font-semibold text-text">{invoice.customer.name}</p>
                       {invoice.customer.address && (
-                        <p className="text-text-light text-sm">
-                          {invoice.customer.address}
-                        </p>
+                        <p className="text-text-light text-sm">{invoice.customer.address}</p>
                       )}
                       <div className="space-y-1 text-sm text-text-light">
                         {invoice.customer.email && (
@@ -691,43 +568,27 @@ const InvoiceDetails = () => {
 
               {/* Items Table */}
               <div className="py-6">
-                <h3 className="text-xs font-semibold text-text-light uppercase tracking-wider mb-3">
-                  Items
-                </h3>
-                <div className="border border-border  overflow-hidden">
+                <h3 className="text-xs font-semibold text-text-light uppercase tracking-wider mb-3">Items</h3>
+                <div className="border border-border overflow-hidden">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="bg-gray-50 border-b border-border">
-                        <th className="text-left py-2.5 px-4 text-xs font-semibold text-text-light uppercase tracking-wider">
-                          Description
-                        </th>
-                        <th className="text-right py-2.5 px-4 text-xs font-semibold text-text-light uppercase tracking-wider">
-                          Qty
-                        </th>
-                        <th className="text-right py-2.5 px-4 text-xs font-semibold text-text-light uppercase tracking-wider hidden sm:table-cell">
-                          Unit Price
-                        </th>
-                        <th className="text-right py-2.5 px-4 text-xs font-semibold text-text-light uppercase tracking-wider">
-                          Total
-                        </th>
+                        <th className="text-left py-2.5 px-4 text-xs font-semibold text-text-light uppercase tracking-wider">Description</th>
+                        <th className="text-right py-2.5 px-4 text-xs font-semibold text-text-light uppercase tracking-wider">Qty</th>
+                        <th className="text-right py-2.5 px-4 text-xs font-semibold text-text-light uppercase tracking-wider hidden sm:table-cell">Unit Price</th>
+                        <th className="text-right py-2.5 px-4 text-xs font-semibold text-text-light uppercase tracking-wider">Total</th>
                       </tr>
                     </thead>
                     <tbody>
                       {invoice.items.map((item, index) => (
-                        <tr
-                          key={item.id || index}
-                          className="border-b border-border last:border-0"
-                        >
+                        <tr key={item.id || index} className="border-b border-border last:border-0">
                           <td className="py-2.5 px-4 text-text">{item.name}</td>
-                          <td className="py-2.5 px-4 text-right text-text-light">
-                            {item.quantity}
-                          </td>
+                          <td className="py-2.5 px-4 text-right text-text-light">{item.quantity}</td>
                           <td className="py-2.5 px-4 text-right text-text-light hidden sm:table-cell">
                             {invoice.currency} {item.price.toFixed(2)}
                           </td>
                           <td className="py-2.5 px-4 text-right font-medium text-text">
-                            {invoice.currency}{" "}
-                            {(item.price * item.quantity).toFixed(2)}
+                            {invoice.currency} {(item.price * item.quantity).toFixed(2)}
                           </td>
                         </tr>
                       ))}
@@ -737,13 +598,11 @@ const InvoiceDetails = () => {
               </div>
 
               {/* Payment History */}
-              {invoice.payments &&
-                Array.isArray(invoice.payments) &&
-                invoice.payments.length > 0 && (
-                  <div className="py-6 border-t border-border">
-                    <PaymentHistory invoice={invoice} />
-                  </div>
-                )}
+              {invoice.payments && Array.isArray(invoice.payments) && invoice.payments.length > 0 && (
+                <div className="py-6 border-t border-border">
+                  <PaymentHistory invoice={invoice} />
+                </div>
+              )}
 
               {/* Totals */}
               <div className="pt-6 border-t border-border">
@@ -751,82 +610,52 @@ const InvoiceDetails = () => {
                   <div className="space-y-2">
                     <div className="flex justify-between text-sm">
                       <span className="text-text-light">Subtotal</span>
-                      <span className="text-text">
-                        {invoice.currency} {invoice.subtotal.toFixed(2)}
-                      </span>
+                      <span className="text-text">{invoice.currency} {invoice.subtotal.toFixed(2)}</span>
                     </div>
                     {invoice.discount_total > 0 && (
                       <div className="flex justify-between text-sm">
                         <span className="text-text-light">Discount</span>
-                        <span className="text-danger">
-                          -{invoice.currency}{" "}
-                          {invoice.discount_total.toFixed(2)}
-                        </span>
+                        <span className="text-danger">-{invoice.currency} {invoice.discount_total.toFixed(2)}</span>
                       </div>
                     )}
-                    {invoice.vat_rate > 0 && (
+                    {invoice.vat > 0 && (
                       <div className="flex justify-between text-sm">
-                        <span className="text-text-light">
-                          VAT ({invoice.vat_rate}%)
-                        </span>
-                        <span className="text-text">
-                          {invoice.currency} {invoice.vat.toFixed(2)}
-                        </span>
+                        <span className="text-text-light">VAT ({invoice.vat}%)</span>
+                        <span className="text-text">{invoice.currency} {invoice.vat.toFixed(2)}</span>
                       </div>
                     )}
                     {invoice.nhil > 0 && (
                       <div className="flex justify-between text-sm">
-                        <span className="text-text-light">
-                          NHIL ({invoice.nhil}%)
-                        </span>
-                        <span className="text-text">
-                          {invoice.currency} {invoice.nhil.toFixed(2)}
-                        </span>
+                        <span className="text-text-light">NHIL ({invoice.nhil}%)</span>
+                        <span className="text-text">{invoice.currency} {invoice.nhil.toFixed(2)}</span>
                       </div>
                     )}
                     {invoice.getfund > 0 && (
                       <div className="flex justify-between text-sm">
-                        <span className="text-text-light">
-                          GETFund ({invoice.getfund}%)
-                        </span>
-                        <span className="text-text">
-                          {invoice.currency} {invoice.getfund.toFixed(2)}
-                        </span>
+                        <span className="text-text-light">GETFund ({invoice.getfund}%)</span>
+                        <span className="text-text">{invoice.currency} {invoice.getfund.toFixed(2)}</span>
                       </div>
                     )}
                     {invoice.covid_levy > 0 && (
                       <div className="flex justify-between text-sm">
-                        <span className="text-text-light">
-                          COVID Levy ({invoice.covid_levy}%)
-                        </span>
-                        <span className="text-text">
-                          {invoice.currency} {invoice.covid_levy.toFixed(2)}
-                        </span>
+                        <span className="text-text-light">COVID Levy ({invoice.covid_levy}%)</span>
+                        <span className="text-text">{invoice.currency} {invoice.covid_levy.toFixed(2)}</span>
                       </div>
                     )}
                     <div className="flex justify-between text-lg font-bold border-t-2 border-border pt-2">
                       <span className="text-text">Total</span>
-                      <span className="text-success">
-                        {invoice.currency || "GHC"} {invoice.total.toFixed(2)}
-                      </span>
+                      <span className="text-success">{invoice.currency || "GHC"} {invoice.total.toFixed(2)}</span>
                     </div>
                     {invoice.amount_paid > 0 && (
                       <div className="flex justify-between text-sm pt-1">
                         <span className="text-text-light">Amount Paid</span>
-                        <span className="text-success">
-                          -{invoice.currency} {invoice.amount_paid.toFixed(2)}
-                        </span>
+                        <span className="text-success">-{invoice.currency} {invoice.amount_paid.toFixed(2)}</span>
                       </div>
                     )}
                     {invoice.remaining_balance > 0 && (
                       <div className="flex justify-between text-sm pt-1 border-t border-border">
-                        <span className="text-text-light font-medium">
-                          Remaining Balance
-                        </span>
-                        <span className="font-bold text-amber-600">
-                          {invoice.currency}{" "}
-                          {invoice.remaining_balance.toFixed(2)}
-                        </span>
+                        <span className="text-text-light font-medium">Remaining Balance</span>
+                        <span className="font-bold text-amber-600">{invoice.currency} {invoice.remaining_balance.toFixed(2)}</span>
                       </div>
                     )}
                   </div>
@@ -834,19 +663,12 @@ const InvoiceDetails = () => {
               </div>
 
               {/* Notes & Terms */}
-              {/* Credit Details */}
               {paymentMethod === "Credit" && (
                 <>
                   {invoice.due_date && (
                     <div className="flex items-center gap-2 text-text-light">
                       <Calendar className="w-3 h-3" />
-                      <span>
-                        Due:{" "}
-                        {formatDate(
-                          new Date(invoice.due_date),
-                          DateFormatEnums.MEDIUM_DATE,
-                        )}
-                      </span>
+                      <span>Due: {formatDate(new Date(invoice.due_date), DateFormatEnums.MEDIUM_DATE)}</span>
                     </div>
                   )}
                   {invoice.terms && (
@@ -854,27 +676,18 @@ const InvoiceDetails = () => {
                       <span>Terms: {invoice.terms}</span>
                     </div>
                   )}
-
                   {(invoice.notes || invoice.terms) && (
                     <div className="mt-6 pt-6 border-t border-border grid grid-cols-1 md:grid-cols-2 gap-6">
                       {invoice.notes && (
                         <div>
-                          <h4 className="text-xs font-semibold text-text-light uppercase tracking-wider mb-2">
-                            Notes
-                          </h4>
-                          <p className="text-sm text-text-light bg-gray-50 p-3 ">
-                            {invoice.notes}
-                          </p>
+                          <h4 className="text-xs font-semibold text-text-light uppercase tracking-wider mb-2">Notes</h4>
+                          <p className="text-sm text-text-light bg-gray-50 p-3">{invoice.notes}</p>
                         </div>
                       )}
                       {invoice.terms && (
                         <div>
-                          <h4 className="text-xs font-semibold text-text-light uppercase tracking-wider mb-2">
-                            Terms
-                          </h4>
-                          <p className="text-sm text-text-light bg-gray-50 p-3 ">
-                            {invoice.terms}
-                          </p>
+                          <h4 className="text-xs font-semibold text-text-light uppercase tracking-wider mb-2">Terms</h4>
+                          <p className="text-sm text-text-light bg-gray-50 p-3">{invoice.terms}</p>
                         </div>
                       )}
                     </div>
@@ -885,10 +698,7 @@ const InvoiceDetails = () => {
               {/* Footer */}
               <div className="mt-8 pt-6 border-t border-border">
                 <div className="flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-text-light">
-                  <p>
-                    {entity?.metadata?.footer_text ||
-                      "Thank you for your business!"}
-                  </p>
+                  <p>{entity?.metadata?.footer_text || "Thank you for your business!"}</p>
                   <div className="flex items-center gap-2">
                     <span>Powered by Shine Tech Solutions</span>
                   </div>
@@ -898,34 +708,24 @@ const InvoiceDetails = () => {
           </div>
         </div>
 
-        {/* Status Messages - Hidden when printing */}
+        {/* Status Messages */}
         <div className="mt-4 space-y-2 no-print">
           {isCancelled && (
-            <div className="p-3 bg-danger-5 border border-danger  flex items-center gap-2 text-sm">
+            <div className="p-3 bg-danger-5 border border-danger flex items-center gap-2 text-sm">
               <XCircle className="w-4 h-4 text-danger flex-shrink-0" />
-              <p className="text-red-700">
-                This invoice has been cancelled. No further actions can be
-                taken.
-              </p>
+              <p className="text-red-700">This invoice has been cancelled. No further actions can be taken.</p>
             </div>
           )}
-
           {isPaid && (
-            <div className="p-3 bg-success-5 border border-success  flex items-center gap-2 text-sm">
+            <div className="p-3 bg-success-5 border border-success flex items-center gap-2 text-sm">
               <CheckCircle className="w-4 h-4 text-success flex-shrink-0" />
-              <p className="text-success">
-                This invoice has been fully paid. Thank you!
-              </p>
+              <p className="text-success">This invoice has been fully paid. Thank you!</p>
             </div>
           )}
-
           {invoice.payment_status === "overdue" && (
-            <div className="p-3 bg-danger-5 border border-danger  flex items-center gap-2 text-sm">
+            <div className="p-3 bg-danger-5 border border-danger flex items-center gap-2 text-sm">
               <AlertCircle className="w-4 h-4 text-danger flex-shrink-0" />
-              <p className="text-danger">
-                This invoice is overdue. Please remind the customer to make
-                payment.
-              </p>
+              <p className="text-danger">This invoice is overdue. Please remind the customer to make payment.</p>
             </div>
           )}
         </div>

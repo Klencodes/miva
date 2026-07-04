@@ -14,7 +14,7 @@ const DeleteModal: React.FC = () => {
   const invoice = modalData?.invoice || modalData?.data?.invoice;
 
   const handleDelete = useCallback(async () => {
-    if (!invoice?.uuid) {
+    if (!invoice?.id) {
       setError('Invoice ID is missing');
       return;
     }
@@ -25,7 +25,7 @@ const DeleteModal: React.FC = () => {
     try {
       // Dynamic import to avoid circular dependencies
       const { default: InvoiceService } = await import('../../core/services/invoice');
-      const response = await InvoiceService.delete(invoice.uuid);
+      const response = await InvoiceService.delete(invoice.id);
 
       if (response.success) {
         toast.success('Success', {

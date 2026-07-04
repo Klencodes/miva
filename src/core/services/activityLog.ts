@@ -39,7 +39,7 @@ class ActivityLogService {
   }
 
   private getEntityId(): string | undefined {
-    return getStoredItem<Entity | null>(ENTITY_KEY, null)?.uuid;
+    return getStoredItem<Entity | null>(ENTITY_KEY, null)?.id;
   }
 
   private getHeaders() {

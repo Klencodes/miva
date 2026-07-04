@@ -1,19 +1,17 @@
 // services/customerService.ts
-import { IResponse, ICustomer, ICustomerFilterParams } from '../types';
-import api from './api';
+import { Customer, IResponse } from '../types';
+import api, { CUSTOMERS } from './api';
 
 const customerService = {
-  getCustomers:        (params: ICustomerFilterParams = {}): Promise<IResponse> =>
-                         api.get('/customers', { params }),
-  getByUuid:           (uuid: string): Promise<IResponse> => api.get(`/customers/${uuid}`),
-  getByEmail:          (email: string): Promise<IResponse> => api.get(`/customers/email/${encodeURIComponent(email)}`),
-  getStats:            (): Promise<IResponse> => api.get('/customers/stats'),
-  search:              (q: string, limit = 10): Promise<IResponse> => api.get('/customers/search', { params: { q, limit } }),
-  create:              (data: Partial<ICustomer>): Promise<IResponse> => api.post('/customers', data),
-  bulkCreate:          (customers: Partial<ICustomer>[]): Promise<IResponse> => api.post('/customers/bulk', { customers }),
-  update:              (uuid: string, data: Partial<ICustomer>): Promise<IResponse> => api.put(`/customers/${uuid}`, data),
-  toggleActive:        (uuid: string, is_active: boolean): Promise<IResponse> => api.patch(`/customers/${uuid}/active`, { is_active }),
-  delete:              (uuid: string): Promise<IResponse> => api.del(`/customers/${uuid}`),
+  getCustomers:        (params: any = {}): Promise<IResponse> =>
+                         api.get(CUSTOMERS.BASE, { params }),
+  getById:           (id: string): Promise<IResponse> => api.get(CUSTOMERS.GET_BY_ID(id)),
+  getStats:            (): Promise<IResponse> => api.get(CUSTOMERS.STATS),
+  create:              (data: Partial<Customer>): Promise<IResponse> => api.post(CUSTOMERS.BASE, data),
+  bulkCreate:          (customers: Partial<Customer>[]): Promise<IResponse> => api.post(CUSTOMERS.BULK_CREATE, { customers }),
+  update:              (id: string, data: Partial<Customer>): Promise<IResponse> => api.put(CUSTOMERS.UPDATE(id), data),
+  toggleActive:        (id: string, is_active: boolean): Promise<IResponse> => api.patch(CUSTOMERS.TOGGLE_ACTIVE(id), { is_active }),
+  delete:              (id: string): Promise<IResponse> => api.del(CUSTOMERS.DELETE(id)),
 };
 
 export default customerService;

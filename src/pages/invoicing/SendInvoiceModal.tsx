@@ -24,7 +24,7 @@ const SendInvoiceModal = () => {
 
     setSending(true);
     try {
-      const response = await InvoiceService.send(invoice.uuid, email, message);
+      const response = await InvoiceService.send(invoice.id, email, message);
 
       if (response.success) {
         toast.success("Success", {

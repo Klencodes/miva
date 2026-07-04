@@ -6,7 +6,6 @@ import {
   MapPin,
 } from "lucide-react";
 import { Button, DataTable } from "../../components/common";
-import { ICustomer } from "../../core/types";
 import { useModal } from "../../core/hooks/useModal";
 import { eventService } from "../../core/services/events";
 import CustomerService from "../../core/services/customer";
@@ -15,12 +14,13 @@ import CustomerDetail from "./CustomerDetails";
 import { toast } from "sonner";
 import { usePageTitle } from "../../core/hooks/usePageTitle";
 import ConfirmModal from "../../components/common/ConfirmModal";
+import { Customer } from "../../core/types";
 
 const Customers = () => {
   const { openModal } = useModal();
   usePageTitle("Customers");
   // State management
-  const [customers, setCustomers] = useState<ICustomer[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
   const [count, setCount] = useState(0);
@@ -128,7 +128,7 @@ const Customers = () => {
 
   // Handler functions
   //eslint-disable-next-line
-  const handleAddCustomer = async (customer?: ICustomer) => {
+  const handleAddCustomer = async (customer?: Customer) => {
     const result = await openModal(AddEditCustomer, {
       data: { customer },
       size: "xl",
@@ -140,7 +140,7 @@ const Customers = () => {
     }
   };
   //eslint-disable-next-line
-  const handleViewCustomer = async (customer: ICustomer) => {
+  const handleViewCustomer = async (customer: Customer) => {
     const result = await openModal(CustomerDetail, {
       data: { customer },
       size: "xl",
@@ -176,7 +176,7 @@ const Customers = () => {
   }, [fetchCustomers, openModal]);
 
   const handleToggleActive = useCallback(async (customerId: string) => {
-    const customer = customers.find(c => c.uuid === customerId);
+    const customer = customers.find(c => c.id === customerId);
     if (!customer) return;
 
     try {
@@ -218,7 +218,7 @@ const Customers = () => {
   const columns = [
     {
       header: "Customer",
-      value: (item: ICustomer) => (
+      value: (item: Customer) => (
         <div className="flex items-center space-x-3">
           <div className="w-10 h-10 rounded-full bg-primary-100 flex items-center justify-center text-primary-700 font-semibold">
             {item?.name?.charAt(0).toUpperCase()}
@@ -236,11 +236,11 @@ const Customers = () => {
       sortable: true,
       sortField: "name",
       bold: true,
-      onClick: (item: ICustomer) => handleViewCustomer(item),
+      onClick: (item: Customer) => handleViewCustomer(item),
     },
     {
       header: "Phone",
-      value: (item: ICustomer) => (
+      value: (item: Customer) => (
         <div className="flex items-center gap-2">
           <Phone className="w-4 h-4 text-text-light" />
           {item.phone || '-'}
@@ -250,9 +250,9 @@ const Customers = () => {
     },
     {
       header: "Balance",
-      value: (item: ICustomer) => (
+      value: (item: Customer) => (
         <div className="font-medium">
-          <span className={item.balance > 0 ? 'text-amber-600' : 'text-emerald-600'}>
+          <span className={(item.balance ?? 0) > 0 ? 'text-amber-600' : 'text-emerald-600'}>
             GHS {item.balance?.toFixed(2) || '0.00'}
           </span>
         </div>
@@ -261,7 +261,7 @@ const Customers = () => {
     },
     {
       header: "Address",
-      value: (item: ICustomer) => (
+      value: (item: Customer) => (
         <div className="flex items-start gap-2">
           <MapPin className="w-4 h-4 text-text-light mt-0.5" />
           <span className="text-sm">{item.address || '-'}</span>
@@ -271,12 +271,12 @@ const Customers = () => {
     },
     {
       header: "Tax ID",
-      value: (item: ICustomer) => item.tax_id || "-",
+      value: (item: Customer) => item.tax_id || "-",
       type: "column" as const,
     },
     {
       header: "Status",
-      value: (item: ICustomer) => (
+      value: (item: Customer) => (
         <span
           className={`px-2 py-1 rounded-full text-xs font-medium ${
             item.is_active !== false
@@ -293,7 +293,7 @@ const Customers = () => {
 
   // Custom actions
   const getCustomActions = useCallback(
-    (item: ICustomer) => {
+    (item: Customer) => {
       const actions = [];
 
       actions.push({
@@ -311,7 +311,7 @@ const Customers = () => {
       actions.push({
         title: item.is_active !== false ? "Deactivate" : "Activate",
         icon: "check",
-        handler: () => handleToggleActive(item.uuid || ""),
+        handler: () => handleToggleActive(item.id || ""),
         classes:
           item.is_active !== false ? "text-amber-600" : "text-emerald-600",
       });
@@ -319,7 +319,7 @@ const Customers = () => {
       actions.push({
         title: "Delete",
         icon: "delete",
-        handler: () => handleDeleteCustomer(item.uuid || ""),
+        handler: () => handleDeleteCustomer(item.id || ""),
         classes: "text-danger",
       });
 

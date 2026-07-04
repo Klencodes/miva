@@ -12,6 +12,7 @@ import {
   FileText,
   Settings,
   BuildingIcon,
+  Layers,
 } from "lucide-react";
 import Input from "../../components/common/Input";
 import { Button } from "../../components/common";
@@ -21,12 +22,16 @@ import { Roles } from "../../core/enums/roles";
 import UserService from "../../core/services/user";
 import { useStore } from "../../core/contexts/StoreProvider";
 
-// Define the form data type explicitly
+// Define the form data type
 type FormData = Partial<IUser> & {
   password?: string;
-  entity_ids?: string[]; // Array of entity UUIDs
+  entity_ids?: string[]; // Array of entity UUIDs - user gets all branches under these entities
+  branch_ids?: string[]; // Array of branch UUIDs - user gets specific branches
   permissions: UserPermissions;
 };
+
+
+
 
 const AddEditUser = () => {
   const { modalRef, modalData } = useModal();
@@ -50,6 +55,7 @@ const AddEditUser = () => {
 
   const [formData, setFormData] = useState<FormData>({
     entity_ids: [],
+    branch_ids: [],
     first_name: "",
     last_name: "",
     email: "",
@@ -65,18 +71,21 @@ const AddEditUser = () => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [entitiesWithBranches, setEntitiesWithBranches] = useState<Entity[]>([]);
 
   useEffect(() => {
     if (user) {
-      // Extract entity IDs from user's entities array
-      const entityIds = user.entities?.map((e) => e.uuid) ?? [];
+      // Extract entity IDs and branch IDs from user's entities
+      const entityIds = user.entities?.map((e) => e.entity_id).filter(Boolean) ?? [];
+      const branchIds = user.entities?.map((e) => e.branch_id).filter(Boolean) ?? [];
       
       setFormData({
         ...user,
-        entity_ids: entityIds,
         entities: user.entities ?? [],
         permissions: user.permissions ?? { ...defaultPermissions },
         is_active: user.is_active ?? true,
+        entity_ids: entityIds,
+        branch_ids: branchIds,
       });
     }
     //eslint-disable-next-line
@@ -112,9 +121,12 @@ const AddEditUser = () => {
       newErrors.password = "Password must be at least 6 characters";
     }
 
-    // Validate at least one entity is selected
-    if (!formData.entity_ids || formData.entity_ids.length === 0) {
-      newErrors.entity_ids = "At least one entity must be selected";
+    // Validate at least one entity OR branch is selected
+    const hasEntities = formData.entity_ids && formData.entity_ids.length > 0;
+    const hasBranches = formData.branch_ids && formData.branch_ids.length > 0;
+    
+    if (!hasEntities && !hasBranches) {
+      newErrors.assignment = "At least one entity or branch must be assigned";
     }
 
     setErrors(newErrors);
@@ -134,34 +146,33 @@ const AddEditUser = () => {
         }
 
         // Prepare data for API
-        const apiData = {
-          ...saveData,
-          entity_ids: saveData.entity_ids || [],
+        const apiData: any = {
+          first_name: saveData.first_name || "",
+          last_name: saveData.last_name || "",
+          email: saveData.email || "",
+          phone: saveData.phone || "",
+          address: saveData.address || "",
+          role: saveData.role || Roles.SALES,
+          permissions: saveData.permissions,
+          is_active: saveData.is_active ?? true,
+          // Send both entity_ids and branch_ids
+          organisation_id: saveData.entity_ids || [], // User gets all branches under these entities
+          branch_id: saveData.branch_ids || [], // User gets specific branches
         };
+        
+        if (saveData.password) {
+          apiData.password = saveData.password;
+        }
 
+        let result;
         if (editing) {
-          const result = await UserService.update(user?.uuid, apiData);
-          if (result.success) {
-            modalData?.close({ action: "edit" });
-          }
+          result = await UserService.update(user?.id, apiData);
         } else {
-          const createData = {
-            entity_ids: formData.entity_ids || [],
-            first_name: formData.first_name || "",
-            last_name: formData.last_name || "",
-            email: formData.email || "",
-            phone: formData.phone || "",
-            address: formData.address || "",
-            role: formData.role || Roles.SALES,
-            password: formData.password || "",
-            permissions: formData.permissions,
-            is_active: formData.is_active ?? true,
-            verified: formData.verified ?? false,
-          };
-          const response = await UserService.create(createData);
-          if (response.success) {
-            modalData?.close({ action: "add" });
-          }
+          result = await UserService.create(apiData);
+        }
+
+        if (result.success) {
+          modalData?.close({ action: editing ? "edit" : "add" });
         }
       } catch (error) {
         console.error("Error saving user:", error);
@@ -171,15 +182,18 @@ const AddEditUser = () => {
     }
   };
 
-  // Handle all input changes - detects if it's an event or direct value
+  // Handle all input changes
   const handleInputChange = (field: keyof FormData) => (value: any) => {
-    // If the value is an event object (from text inputs), extract the value
     const actualValue =
       value?.target?.value !== undefined ? value.target.value : value;
 
     setFormData((prev: FormData) => ({ ...prev, [field]: actualValue }));
     if (errors[field as string]) {
       setErrors((prev) => ({ ...prev, [field as string]: "" }));
+    }
+    // Clear assignment error if either entities or branches are selected
+    if (field === "entity_ids" || field === "branch_ids") {
+      setErrors((prev) => ({ ...prev, assignment: "" }));
     }
   };
 
@@ -201,7 +215,6 @@ const AddEditUser = () => {
   };
 
   const fetchEntities = useCallback(async () => {
-    // if (storeEntities?.length > 0 || editing) return;
     try {
       setLoading(true);
       const res = await UserService.getMyEntities();
@@ -209,29 +222,48 @@ const AddEditUser = () => {
 
       // Filter out the "ALL_ENTITIES" entity
       const filteredEntities = entities.filter(
-        (e: Entity) => e.uuid !== "ALL_ENTITIES",
+        (e: Entity) => e.id !== "ALL_ENTITIES" && e.id !== "all-entities",
       );
-      console.log(entities, "entities>>>>>>>>")
-      console.log(filteredEntities, "filteredEntities>>>>>>>>")
-
+      
+      setEntitiesWithBranches(filteredEntities);
       setStoreEntities(filteredEntities);
     } catch (err) {
       console.error("Failed to load entities:", err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setStoreEntities]);
 
   useEffect(() => {
     fetchEntities();
   }, [fetchEntities]);
 
+  // Build entity options for multi-select
   const entityOptions = useMemo(() => {
-    return storeEntities.map((e) => ({
-      value: e.uuid,
-      label: `${e.branch || "Main"} | ${e.name}`,
+    return entitiesWithBranches.map((e) => ({
+      value: e.id ?? "",
+      label: `${e.name}`,
     }));
-  }, [storeEntities]);
+  }, [entitiesWithBranches]);
+
+  // Build branch options grouped by entity
+  const branchOptions = useMemo(() => {
+    const options: { label: string; options: { value: string; label: string }[] }[] = [];
+    
+    entitiesWithBranches.forEach((entity) => {
+      if (entity.branches && entity.branches.length > 0) {
+        options.push({
+          label: entity.name,
+          options: entity.branches.map((branch) => ({
+            value: branch.id,
+            label: branch.name,
+          })),
+        });
+      }
+    });
+    
+    return options;
+  }, [entitiesWithBranches]);
 
   // Role options
   const roleOptions = [
@@ -274,21 +306,9 @@ const AddEditUser = () => {
     },
   ];
 
-  // Get selected entity labels for display
-  // const getSelectedEntityLabels = useMemo(() => {
-  //   if (!formData.entity_ids || formData.entity_ids.length === 0) return [];
-    
-  //   return formData.entity_ids
-  //     .map((id) => {
-  //       const entity = storeEntities.find((e) => e.uuid === id);
-  //       return entity ? `${entity.branch || "Main"} | ${entity.name}` : id;
-  //     })
-  //     .filter(Boolean);
-  // }, [formData.entity_ids, storeEntities]);
-
   return (
     <div className="flex flex-col h-full">
-      {/* Header - Fixed at top */}
+      {/* Header */}
       <div className="flex-shrink-0 border-b border-border px-6 py-4 flex justify-between items-center bg-card">
         <div>
           <h3 className="text-lg font-semibold text-text">
@@ -311,7 +331,7 @@ const AddEditUser = () => {
 
       {/* Form */}
       <div className="flex-1 overflow-y-auto space-y-6 pb-4">
-        <form className="p-6 space-y-6">
+        <form className="p-6 space-y-6" onSubmit={handleSubmit}>
           {/* Basic Information */}
           <div className="space-y-4">
             <h4 className="text-sm font-medium text-text-light flex items-center gap-2">
@@ -320,32 +340,28 @@ const AddEditUser = () => {
             </h4>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="mb-4">
-                <Input
-                  type="text"
-                  label="First Name"
-                  placeholder="John"
-                  value={formData.first_name}
-                  onChange={handleInputChange("first_name")}
-                  error={errors.first_name}
-                  prefixIcon={<User size={16} />}
-                  required
-                  name="first_name"
-                />
-              </div>
-              <div className="mb-4">
-                <Input
-                  type="text"
-                  label="Last Name"
-                  placeholder="Doe"
-                  value={formData.last_name}
-                  onChange={handleInputChange("last_name")}
-                  error={errors.last_name}
-                  prefixIcon={<User size={16} />}
-                  required
-                  name="last_name"
-                />
-              </div>
+              <Input
+                type="text"
+                label="First Name"
+                placeholder="John"
+                value={formData.first_name}
+                onChange={handleInputChange("first_name")}
+                error={errors.first_name}
+                prefixIcon={<User size={16} />}
+                required
+                name="first_name"
+              />
+              <Input
+                type="text"
+                label="Last Name"
+                placeholder="Doe"
+                value={formData.last_name}
+                onChange={handleInputChange("last_name")}
+                error={errors.last_name}
+                prefixIcon={<User size={16} />}
+                required
+                name="last_name"
+              />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -394,12 +410,23 @@ const AddEditUser = () => {
                 disabled={isSubmitting}
               />
             </div>
-            
-            {/* Entity Selection - Multi-select */}
+          </div>
+
+          {/* Entity & Branch Assignment */}
+          <div className="space-y-4 border-t border-border pt-4">
+            <h4 className="text-sm font-medium text-text-light flex items-center gap-2">
+              <BuildingIcon className="w-4 h-4" />
+              Access Assignment
+            </h4>
+            <p className="text-xs text-text-light">
+              Assign entities (user gets all branches) or specific branches
+            </p>
+
+            {/* Entity Selection - User gets ALL branches under these entities */}
             <div className="grid grid-cols-1 gap-4">
               <Input
                 type="multi-select"
-                label="Entities"
+                label="Entities (All Branches)"
                 value={formData.entity_ids || []}
                 onChange={handleInputChange("entity_ids")}
                 selectOptions={entityOptions}
@@ -407,30 +434,73 @@ const AddEditUser = () => {
                 prefixIcon={<BuildingIcon size={14} />}
                 disabled={loading || isSubmitting}
                 error={errors.entity_ids}
-                required
               />
-              
-              {/* Display selected entities for debugging/visibility */}
-              {editing && formData.entity_ids && formData.entity_ids.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {formData.entity_ids.map((id) => {
-                    const entity = storeEntities.find((e) => e.uuid === id);
+              <p className="text-xs text-text-light -mt-2">
+                User will have access to ALL branches under selected entities
+              </p>
+            </div>
+
+            {/* Branch Selection - User gets specific branches */}
+            <div className="grid grid-cols-1 gap-4">
+              <Input
+                type="multi-select"
+                label="Specific Branches"
+                value={formData.branch_ids || []}
+                onChange={handleInputChange("branch_ids")}
+                selectOptions={branchOptions}
+                selectPlaceholder="Select specific branches"
+                prefixIcon={<Layers size={14} />}
+                disabled={loading || isSubmitting}
+                error={errors.branch_ids}
+              />
+              <p className="text-xs text-text-light -mt-2">
+                Select specific branches for granular access control
+              </p>
+            </div>
+
+            {/* Assignment error */}
+            {errors.assignment && (
+              <p className="text-sm text-rose-500">{errors.assignment}</p>
+            )}
+
+            {/* Display selected assignments */}
+            {(formData.entity_ids && formData.entity_ids.length > 0) || 
+             (formData.branch_ids && formData.branch_ids.length > 0) ? (
+              <div className="mt-2 p-3 bg-slate-50 rounded-lg border border-border">
+                <p className="text-xs font-medium text-text-light mb-2">Assigned Access:</p>
+                <div className="flex flex-wrap gap-2">
+                  {/* Show entities */}
+                  {formData.entity_ids?.map((id) => {
+                    const entity = entitiesWithBranches.find((e) => e.id === id);
                     return entity ? (
                       <span
-                        key={id}
+                        key={`entity-${id}`}
                         className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary-10 text-primary"
                       >
-                        {entity.branch || "Main"} | {entity.name}
+                        🏢 {entity.name} (All Branches)
+                      </span>
+                    ) : null;
+                  })}
+                  {/* Show branches */}
+                  {formData.branch_ids?.map((id) => {
+                    const branch = entitiesWithBranches
+                      .flatMap(e => e.branches || [])
+                      .find(b => b.id === id);
+                    const entity = entitiesWithBranches.find(e => 
+                      e.branches?.some(b => b.id === id)
+                    );
+                    return branch ? (
+                      <span
+                        key={`branch-${id}`}
+                        className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-10 text-emerald-700"
+                      >
+                        📍 {entity?.name} › {branch.name}
                       </span>
                     ) : null;
                   })}
                 </div>
-              )}
-              
-              <p className="text-xs text-text-light mt-1">
-                Select one or more entities this user should have access to
-              </p>
-            </div>
+              </div>
+            ) : null}
           </div>
 
           {/* Password */}

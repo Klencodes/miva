@@ -12,6 +12,8 @@ import {
   Minus,
   AlertCircle,
   RefreshCw,
+  BadgeDollarSignIcon,
+  LucideAlignEndVertical,
 } from "lucide-react";
 import { SearchFilter } from "./SearchFilter";
 import { SelectOption } from "./Input";
@@ -313,6 +315,10 @@ const FixedDropdownMenu: React.FC<DropdownMenuProps> = ({
     switch (icon) {
       case "edit":
         return <Edit size={16} />;
+         case "adjust":
+        return <LucideAlignEndVertical size={16} />;
+         case "price":
+        return <BadgeDollarSignIcon size={16} />;
       case "delete":
         return <Trash2 size={16} />;
       case "view":

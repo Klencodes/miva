@@ -1,30 +1,32 @@
 // services/userService.ts
-import { IResponse, IUserQueryParams, ICreateUserData, IUpdateUserData, IUserEntityAssignment } from '../types';
-import api from './api';
+import { IResponse, IUserQueryParams, ICreateUserData, IUpdateUserData } from '../types';
+import api, { USERS } from './api';
 
 const userService = {
-  getUsers:           (params: IUserQueryParams = {}): Promise<IResponse> => api.get('/users', { params }),
-  getByUuid:          (uuid: string): Promise<IResponse> => api.get(`/users/${uuid}`),
-  getMyEntities:      (): Promise<IResponse> => api.get('/users/me/entities'),
-  getMyPermissions:   (): Promise<IResponse> => api.get('/users/me/permissions'),
-  create:             (data: ICreateUserData): Promise<IResponse> => api.post('/users', data),
-  update:             (uuid: string, data: IUpdateUserData): Promise<IResponse> => api.put(`/users/${uuid}`, data),
-  toggleActive:       (uuid: string, is_active: boolean): Promise<IResponse> => api.patch(`/users/${uuid}/active`, { is_active }),
-  delete:             (uuid: string): Promise<IResponse> => api.del(`/users/${uuid}`),
-  permanentDelete:    (uuid: string): Promise<IResponse> => api.del(`/users/${uuid}/permanent`),
-  updatePassword:     (uuid: string, new_password: string, confirm_password: string): Promise<IResponse> =>
-                        api.patch(`/users/${uuid}/password`, { new_password, confirm_password }),
-  assignEntity:       (uuid: string, assignment: IUserEntityAssignment): Promise<IResponse> =>
-                        api.post(`/users/${uuid}/entities`, assignment),
-  removeEntity:       (uuid: string, entityId: string): Promise<IResponse> =>
-                        api.del(`/users/${uuid}/entities/${entityId}`),
-  setPrimaryEntity:   (uuid: string, entityId: string): Promise<IResponse> =>
-                        api.patch(`/users/${uuid}/entities/${entityId}/primary`, {}),
+  getUsers:           (params: IUserQueryParams = {}): Promise<IResponse> => api.get(USERS.BASE, { params }),
+  getById:          (id: string): Promise<IResponse> => api.get(USERS.GET_BY_ID(id)),
+  getMyEntities:      (): Promise<IResponse> => api.get(USERS.ME_ENTITIES),
+  getMyPermissions:   (): Promise<IResponse> => api.get(USERS.ME_PERMISSIONS),
+  create:             (data: ICreateUserData): Promise<IResponse> => api.post(USERS.BASE, data),
+  update:             (id: string, data: IUpdateUserData): Promise<IResponse> => api.put(USERS.UPDATE(id), data),
+  toggleActive:       (id: string, is_active: boolean): Promise<IResponse> => api.patch(USERS.TOGGLE_ACTIVE(id), { is_active }),
+  delete:             (id: string): Promise<IResponse> => api.del(USERS.DELETE(id)),
+  permanentDelete:    (id: string): Promise<IResponse> => api.del(USERS.PERMANENT_DELETE(id)),
+  updatePassword:     (id: string, new_password: string, confirm_password: string): Promise<IResponse> =>
+                        api.patch(USERS.UPDATE_PASSWORD(id), { new_password, confirm_password }),
+  assignEntity:       (id: string, assignment: any): Promise<IResponse> =>
+                        api.post(USERS.ASSIGN_ENTITY(id), assignment),
+  assignBranch:       (id: string, assignment: any): Promise<IResponse> =>
+                        api.post(USERS.ASSIGN_BRANCH(id), assignment),
+  removeEntity:       (id: string, entityId: string): Promise<IResponse> =>
+                        api.del(USERS.REMOVE_ENTITY(id, entityId)),
+  setPrimaryEntity:   (id: string, entityId: string): Promise<IResponse> =>
+                        api.patch(USERS.SET_PRIMARY_ENTITY(id, entityId), {}),
   getUsersByEntity:   (entityId: string, params: { page?: number; limit?: number } = {}): Promise<IResponse> =>
-                        api.get(`/entities/${entityId}/users`, { params }),
-  bulkAssignEntities: (assignments: { userUuid: string; entityId: string; role?: string; isPrimary?: boolean }[]): Promise<IResponse[]> =>
-                        Promise.all(assignments.map(({ userUuid, entityId, role, isPrimary }) =>
-                          userService.assignEntity(userUuid, { entity_id: entityId, role: role as any, is_primary: isPrimary })
+                        api.get(USERS.GET_USERS_BY_ENTITY(entityId), { params }),
+  bulkAssignEntities: (assignments: { userId: string; entityId: string; role?: string; isPrimary?: boolean }[]): Promise<IResponse[]> =>
+                        Promise.all(assignments.map(({ userId, entityId, role, isPrimary }) =>
+                          userService.assignEntity(userId, { entity_id: entityId, role: role as any, is_primary: isPrimary })
                         )),
 };
 

@@ -71,11 +71,11 @@ const AddEditCustomer = () => {
        try {
       let response: any;
       
-      if (editing && customer?.uuid) {
+      if (editing && customer?.id) {
         const saveData = { ...customer, ...formData };
 
         // Update existing entity
-        response = await CustomerService.update(customer?.uuid, saveData );
+        response = await CustomerService.update(customer?.id, saveData );
       } else {
         // Create new entity
         response = await CustomerService.create(formData);

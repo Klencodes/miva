@@ -18,47 +18,23 @@ export const useStore = (): StoreShape => {
 // Selective hooks for specific parts of the store
 export const useUser = () => {
   const { user, setUser, logout, userRef, isAuthenticatedRef } = useStore();
-  return {
-    user,
-    setUser,
-    logout,
-    userRef,
-    isAuthenticatedRef,
-  };
+  return { user, setUser, logout, userRef, isAuthenticatedRef, };
 };
 
 export const useEntity = () => {
-  const { entity, setEntity, storeEntities, setStoreEntities, entityRef } = useStore();
-  return {
-    entity,
-    setEntity,
-    storeEntities,
-    setStoreEntities,
-    entityRef,
-  };
+  const { entity, setEntity, branch, setBranch, storeEntities, setStoreEntities, entityRef, branchRef, } = useStore();
+  return { entity, setEntity, branch, setBranch, storeEntities, setStoreEntities, entityRef, branchRef, };
 };
 
 export const useAuth = () => {
-  const {
-    isAuthenticated,
-    checkAuthStatus,
-    initializationComplete,
-    adminExists,
-    checkingAdmin,
-    checkAdminExists,
-  } = useStore();
-  return {
-    isAuthenticated,
-    checkAuthStatus,
-    initializationComplete,
-    adminExists,
-    checkingAdmin,
-    checkAdminExists,
-  };
+  const { isAuthenticated, checkAuthStatus, initializationComplete, adminExists, checkingAdmin, checkAdminExists, } = useStore();
+  return { isAuthenticated, checkAuthStatus, initializationComplete, adminExists, checkingAdmin, checkAdminExists, };
 };
 
 // Provider component
 export const StoreProvider = ({ children }: { children: ReactNode }) => {
   const store = useStoreInternal();
-  return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>;
+  return (
+    <StoreContext.Provider value={store}>{children}</StoreContext.Provider>
+  );
 };

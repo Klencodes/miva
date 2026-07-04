@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
   Plus,
   DollarSign,
@@ -58,22 +58,17 @@ interface ExpenseStats {
   avg_amount: number;
   max_amount: number;
   min_amount: number;
-}
-
-interface CategoryBreakdown {
-  category: string;
-  count: number;
-  amount: number;
-}
-
-interface StatusBreakdown {
-  status: string;
-  count: number;
-  amount: number;
+  pending_count: number;
+  paid_count: number;
+  pending_amount: number;
+  paid_amount: number;
+  by_status: Array<{ status: string; count: number; amount: number }>;
+  by_category: Array<{ category: string; count: number; amount: number; pending: number; paid: number }>;
+  monthly_trend?: Array<{ month: string; total: number; count: number; pending: number; paid: number }>;
 }
 
 const ExpenseTracker: React.FC = () => {
-  const { entity } = useStore();
+  const { entity, branch } = useStore();
   const { openModal } = useModal();
   usePageTitle("Expense Tracker");
 
@@ -88,6 +83,9 @@ const ExpenseTracker: React.FC = () => {
   const [refreshKey, setRefreshKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [statsLoading, setStatsLoading] = useState(true);
+  const storeBranchRef = useRef(branch); 
+  
+  useEffect(() => { storeBranchRef.current = branch; }, [branch]);
   
   // ── Server-side Statistics State ──────────────────────────────────────────
   const [stats, setStats] = useState<ExpenseStats>({
@@ -96,23 +94,48 @@ const ExpenseTracker: React.FC = () => {
     avg_amount: 0,
     max_amount: 0,
     min_amount: 0,
+    pending_count: 0,
+    paid_count: 0,
+    pending_amount: 0,
+    paid_amount: 0,
+    by_status: [],
+    by_category: [],
+    monthly_trend: [],
   });
-  const [categoryBreakdown, setCategoryBreakdown] = useState<CategoryBreakdown[]>([]);
-  const [statusBreakdown, setStatusBreakdown] = useState<StatusBreakdown[]>([]);
   
-  const LIMIT = 3;
+  const LIMIT = 10;
 
   const buildCategoryList = (names: string[]) =>
     names.map((name, index) => ({
       id: `cat-${index}`,
       name,
-      icon: expenseService.getCategoryIcon(name),
+      icon: getCategoryIcon(name),
       color: CHART_COLORS[index % CHART_COLORS.length],
       budget: 0,
       spent: 0,
     }));
 
   // ── Helper functions ──────────────────────────────────────────────────────
+  const getCategoryIcon = (category: string): string => {
+    const icons: Record<string, string> = {
+      'Office Supplies': '📎',
+      'Utilities': '💡',
+      'Rent': '🏠',
+      'Salaries': '👤',
+      'Marketing': '📢',
+      'Transport': '🚗',
+      'Equipment': '🔧',
+      'Food & Drinks': '🍽️',
+      'Software': '💻',
+      'Maintenance': '🔨',
+      'Insurance': '🛡️',
+      'Travel': '✈️',
+      'Training': '📚',
+      'Other': '📦',
+    };
+    return icons[category] || '📦';
+  };
+
   const formatCurrency = useCallback((amount: number) => {
     const currency = entity?.currency || "GHC";
     return `${currency} ${amount.toFixed(2)}`;
@@ -157,19 +180,16 @@ const ExpenseTracker: React.FC = () => {
   // ── Fetch Categories ──────────────────────────────────────────────────────
   const fetchCategories = useCallback(async () => {
     try {
-      const response = await expenseService.getOptions();
-      if (response.success && response.results?.categories?.length) {
-        setCategories(buildCategoryList(response.results.categories));
-      } else {
+ 
         setCategories(buildCategoryList(DEFAULT_CATEGORIES));
-      }
+      
     } catch (error) {
       console.error('Error fetching categories, using defaults:', error);
       setCategories(buildCategoryList(DEFAULT_CATEGORIES));
     }
   }, []);
 
-  // ── Fetch Statistics from Server ─────────────────────────────────────────
+  // ── Fetch Statistics from Server (Combined) ─────────────────────────────
   const fetchStats = useCallback(async () => {
     try {
       setStatsLoading(true);
@@ -179,40 +199,33 @@ const ExpenseTracker: React.FC = () => {
       if (filterCategory) params.category = filterCategory;
       if (filterStatus) params.status = filterStatus;
       if (searchQuery) params.search = searchQuery;
+      if (storeBranchRef.current) params.branch_id = storeBranchRef.current.id;
 
-      // Fetch all stats in parallel
-      const [statsResponse, categoryResponse, statusResponse] = await Promise.all([
-        expenseService.getStats(params),
-        expenseService.getCategoryBreakdown(params),
-        expenseService.getStatusBreakdown(params),
-      ]);
+      // Get combined stats with monthly trend
+      const response = await expenseService.getStats(params, true, 12);
 
-      // Set stats
-      if (statsResponse.success) {
-        setStats(statsResponse.results || {
+      if (response.success) {
+        setStats(response.results || {
           total_expenses: 0,
           count: 0,
           avg_amount: 0,
           max_amount: 0,
           min_amount: 0,
+          pending_count: 0,
+          paid_count: 0,
+          pending_amount: 0,
+          paid_amount: 0,
+          by_status: [],
+          by_category: [],
+          monthly_trend: [],
         });
-      }
-
-      // Set category breakdown
-      if (categoryResponse.success) {
-        setCategoryBreakdown(categoryResponse.results || []);
-      }
-
-      // Set status breakdown
-      if (statusResponse.success) {
-        setStatusBreakdown(statusResponse.results || []);
       }
     } catch (error) {
       console.error('Error fetching stats:', error);
     } finally {
       setStatsLoading(false);
     }
-  }, [filterCategory, filterStatus, searchQuery]);
+  }, [filterCategory, filterStatus, searchQuery, branch]);
 
   // ── Fetch Expenses ────────────────────────────────────────────────────────
   const fetchExpenses = useCallback(async (
@@ -233,6 +246,7 @@ const ExpenseTracker: React.FC = () => {
       if (currentSearch) params.search = currentSearch;
       if (currentCategory) params.category = currentCategory;
       if (currentStatus) params.status = currentStatus;
+      if (storeBranchRef.current) params.branch_id = storeBranchRef.current.id;
 
       const response = await expenseService.getExpenses(params);
       if (response.success) {
@@ -249,23 +263,19 @@ const ExpenseTracker: React.FC = () => {
     } finally {
       setLoading(false);
     }
-    //eslint-disable-next-line
-  }, [page, searchQuery, filterCategory, filterStatus]);
+  }, [page, searchQuery, filterCategory, filterStatus, branch]);
 
   // ── Effects ───────────────────────────────────────────────────────────────
   useEffect(() => {
     fetchExpenses(page, searchQuery, filterCategory, filterStatus);
-    //eslint-disable-next-line
-  }, [page, searchQuery, filterCategory, filterStatus, refreshKey]);
+  }, [page, searchQuery, filterCategory, filterStatus, refreshKey, branch]);
 
   useEffect(() => {
     fetchStats();
-    //eslint-disable-next-line
-  }, [filterCategory, filterStatus, searchQuery, refreshKey]);
+  }, [filterCategory, filterStatus, searchQuery, refreshKey, branch]);
 
   useEffect(() => {
     fetchCategories();
-    //eslint-disable-next-line
   }, []);
 
   useEffect(() => {
@@ -279,36 +289,21 @@ const ExpenseTracker: React.FC = () => {
 
   // ── Statistics from Server ────────────────────────────────────────────────
   const statistics = useMemo(() => {
-    // Calculate pending and paid amounts from status breakdown
-    const pendingStatus = statusBreakdown.find(s => s.status === 'pending');
-    const paidStatus = statusBreakdown.find(s => s.status === 'paid');
-    
-    const totalPending = pendingStatus?.amount || 0;
-    const totalPaid = paidStatus?.amount || 0;
-    const pendingCount = pendingStatus?.count || 0;
-    const paidCount = paidStatus?.count || 0;
+    // Get pending and paid amounts from stats
+    const totalPending = stats.pending_amount || 0;
+    const totalPaid = stats.paid_amount || 0;
+    const pendingCount = stats.pending_count || 0;
+    const paidCount = stats.paid_count || 0;
 
     // Build category breakdown for pie chart
-    const categoryChartData = categories.map((cat) => {
-      const found = categoryBreakdown.find(c => c.category === cat.name);
-      return {
-        name: cat.name,
-        spent: found?.amount || 0,
-        budget: cat.budget || 0,
-        count: found?.count || 0,
-      };
-    });
+    const categoryChartData = stats.by_category?.map((cat) => ({
+      name: cat.category,
+      spent: cat.amount || 0,
+      count: cat.count || 0,
+    })) || [];
 
-    // Build monthly trend from expenses data (still need expenses for this)
-    const monthlyTrend: Record<string, number> = {};
-    expenses.forEach((exp) => {
-      const month = exp.date.substring(0, 7);
-      monthlyTrend[month] = (monthlyTrend[month] || 0) + exp.amount;
-    });
-
-    const trendData = Object.entries(monthlyTrend)
-      .map(([month, amount]) => ({ month, amount }))
-      .sort((a, b) => a.month.localeCompare(b.month));
+    // Use monthly trend from stats
+    const trendData = stats.monthly_trend || [];
 
     return {
       totalExpenses: stats.total_expenses || 0,
@@ -323,12 +318,12 @@ const ExpenseTracker: React.FC = () => {
       maxAmount: stats.max_amount || 0,
       minAmount: stats.min_amount || 0,
     };
-  }, [stats, categoryBreakdown, statusBreakdown, categories, expenses]);
+  }, [stats]);
 
   // ── Handlers ──────────────────────────────────────────────────────────────
   const handleSearch = (query: string) => {
     setSearchQuery(query);
-    // setPage(1);
+    setPage(1);
   };
 
   const handleFilter = (filter: string) => {
@@ -369,53 +364,46 @@ const ExpenseTracker: React.FC = () => {
   };
 
   // ── CRUD handlers ─────────────────────────────────────────────────────────
-  const handleAddExpense = async () => {
-    try {
-      const result = await openModal(ExpenseModal, {
-        data: { mode: "create", categories },
-        side: "right",
-        size: "lg",
-      });
+ const handleAddEditExpense = async (expense?: Expense) => {
+  try {
+    const isEdit = !!expense;
+    const result = await openModal(ExpenseModal, {
+      data: { 
+        mode: isEdit ? "edit" : "create", 
+        expense: expense || null, 
+        categories 
+      },
+      side: "right",
+      size: "lg",
+    });
 
-      if (result?.success && result?.data) {
-        const response = await expenseService.create({
-          ...result.data,
-          entity_id: entity?.uuid,
+    if (result?.success && result?.data) {
+      const response = isEdit 
+        ? await expenseService.update(expense!.id, result.data)
+        : await expenseService.create({
+            ...result.data,
+            entity_id: entity?.id,
+            branch_id: branch?.id || entity?.branches?.[0]?.id,
+          });
+
+      if (response.success) {
+        toast.success("Success", { 
+          description: isEdit ? "Expense updated successfully" : "Expense created successfully" 
         });
-
-        if (response.success) {
-          toast.success("Success", { description: "Expense created successfully" });
-          setRefreshKey(prev => prev + 1);
-        } else {
-          toast.error("Error", { description: response.message || "Failed to create expense" });
-        }
+        setRefreshKey(prev => prev + 1);
+      } else {
+        toast.error("Error", { 
+          description: response.message || `Failed to ${isEdit ? 'update' : 'create'} expense` 
+        });
       }
-    } catch (error: any) {
-      toast.error("Error", { description: error.message || "Failed to add expense" });
     }
-  };
-
-  const handleEditExpense = async (expense: Expense) => {
-    try {
-      const result = await openModal(ExpenseModal, {
-        data: { mode: "edit", expense, categories },
-        side: "right",
-        size: "lg",
-      });
-
-      if (result?.success && result?.data) {
-        const response = await expenseService.update(expense.uuid, result.data);
-        if (response.success) {
-          toast.success("Success", { description: "Expense updated successfully" });
-          setRefreshKey(prev => prev + 1);
-        } else {
-          toast.error("Error", { description: response.message || "Failed to update expense" });
-        }
-      }
-    } catch (error: any) {
-      toast.error("Error", { description: error.message || "Failed to update expense" });
-    }
-  };
+  } catch (error: any) {
+    console.error('Error in handleAddEditExpense:', error);
+    toast.error("Error", { 
+      description: error.message || "Failed to save expense" 
+    });
+  }
+};
 
   const handleDeleteExpense = async (expense: Expense) => {
     try {
@@ -425,7 +413,7 @@ const ExpenseTracker: React.FC = () => {
       } });
 
       if (result?.confirmed) {
-        const response = await expenseService.delete(expense.uuid);
+        const response = await expenseService.delete(expense.id);
         if (response.success) {
           toast.success("Success", { description: "Expense deleted successfully" });
           setRefreshKey(prev => prev + 1);
@@ -440,15 +428,15 @@ const ExpenseTracker: React.FC = () => {
 
   const handleMarkExpenseAsPaid = async (expense: Expense) => {
     try {
-      const response = await expenseService.markAsPaid(expense.uuid);
+      const response = await expenseService.markAsPaid(expense.id);
       if (response.success) {
         toast.success("Success", { description: "Expense paid successfully" });
         setRefreshKey(prev => prev + 1);
       } else {
-        toast.error("Error", { description: response.message || "Failed to approve expense" });
+        toast.error("Error", { description: response.message || "Failed to mark expense as paid" });
       }
     } catch (error: any) {
-      toast.error("Error", { description: error.message || "Failed to approve expense" });
+      toast.error("Error", { description: error.message || "Failed to mark expense as paid" });
     }
   };
 
@@ -465,7 +453,7 @@ const ExpenseTracker: React.FC = () => {
       sortable: true,
       sortField: "title",
       value: (item: Expense) => (
-        <div key={item.uuid}>
+        <div key={item.id}>
           <p className="text-sm font-medium text-text">{item.title}</p>
           {item.description && (
             <p className="text-xs text-text-light truncate max-w-[150px]">{item.description}</p>
@@ -527,7 +515,7 @@ const ExpenseTracker: React.FC = () => {
       {
         title: "Edit",
         icon: "edit",
-        handler: () => handleEditExpense(item),
+        handler: () => handleAddEditExpense(item),
       },
       {
         title: "Delete",
@@ -601,7 +589,7 @@ const ExpenseTracker: React.FC = () => {
             <RefreshCw className="w-4 h-4 mr-2" />
             Refresh
           </Button>
-          <Button onClick={handleAddExpense}>
+          <Button onClick={()=>handleAddEditExpense()}>
             <Plus className="w-5 h-5" />
             Add Expense
           </Button>
@@ -684,7 +672,7 @@ const ExpenseTracker: React.FC = () => {
                     contentStyle={{ backgroundColor: "white", border: "1px solid #E5E7EB", borderRadius: "8px", fontSize: "12px" }}
                     formatter={(value: any) => [formatCurrency(value), "Expenses"]}
                   />
-                  <Area type="monotone" dataKey="amount" stroke="#4F46E5" fill="url(#expenseGrad)" strokeWidth={2} />
+                  <Area type="monotone" dataKey="total" stroke="#4F46E5" fill="url(#expenseGrad)" strokeWidth={2} />
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
@@ -756,7 +744,7 @@ const ExpenseTracker: React.FC = () => {
         onFilter={handleFilter}
         onSort={handleSort}
         onPageChange={handlePageChange}
-        onAdd={handleAddExpense}
+        onAdd={() => handleAddEditExpense()}
       />
     </div>
   );

@@ -33,7 +33,7 @@ const AddEditSupplier = () => {
   const [isLoading, setIsLoading] = useState(false);
 
   // Safely check if we're in add mode
-  const isAdd = !modalData?.supplier || !modalData.supplier.uuid;
+  const isAdd = !modalData?.supplier || !modalData.supplier.id;
 
   // Initialize form data with proper structure
   const [formData, setFormData] = useState<FormData>({
@@ -326,7 +326,7 @@ const AddEditSupplier = () => {
       } else {
         // Update existing supplier
         response = await SupplierService.update(
-          modalData.supplier.uuid,
+          modalData.supplier.id,
           submitData,
         );
       }

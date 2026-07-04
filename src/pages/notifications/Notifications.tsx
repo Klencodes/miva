@@ -223,7 +223,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                onMarkUnread(notification.uuid);
+                onMarkUnread(notification.id);
               }}
               className="p-1 hover:bg-background rounded text-text-light hover:text-text"
               title="Mark as unread"
@@ -234,7 +234,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                onMarkRead(notification.uuid);
+                onMarkRead(notification.id);
               }}
               className="p-1 hover:bg-background rounded text-text-light hover:text-text"
               title="Mark as read"
@@ -245,7 +245,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
           <button
             onClick={(e) => {
               e.stopPropagation();
-              onArchive(notification.uuid);
+              onArchive(notification.id);
             }}
             className="p-1 hover:bg-background rounded text-text-light hover:text-text"
             title="Archive"
@@ -255,7 +255,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
           <button
             onClick={(e) => {
               e.stopPropagation();
-              onDelete(notification.uuid);
+              onDelete(notification.id);
             }}
             className="p-1 hover:bg-red-50 rounded text-text-light hover:text-red-500"
             title="Delete"
@@ -731,7 +731,7 @@ const Notifications: React.FC = () => {
   const handleMarkRead = useCallback((id: string) => {
     setNotifications((prev) =>
       prev.map((n) =>
-        n.uuid === id
+        n.id === id
           ? { ...n, read: true, updated_at: new Date().toISOString() }
           : n,
       ),
@@ -742,7 +742,7 @@ const Notifications: React.FC = () => {
   const handleMarkUnread = useCallback((id: string) => {
     setNotifications((prev) =>
       prev.map((n) =>
-        n.uuid === id
+        n.id === id
           ? { ...n, read: false, updated_at: new Date().toISOString() }
           : n,
       ),
@@ -753,7 +753,7 @@ const Notifications: React.FC = () => {
   const handleArchive = useCallback((id: string) => {
     setNotifications((prev) =>
       prev.map((n) =>
-        n.uuid === id
+        n.id === id
           ? { ...n, archived: true, updated_at: new Date().toISOString() }
           : n,
       ),
@@ -762,7 +762,7 @@ const Notifications: React.FC = () => {
   }, []);
 
   const handleDelete = useCallback((id: string) => {
-    setNotifications((prev) => prev.filter((n) => n.uuid !== id));
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
     toast.success("Deleted");
   }, []);
 
@@ -770,7 +770,7 @@ const Notifications: React.FC = () => {
     (notification: Notification) => {
       // Mark as read if not already
       if (!notification.read) {
-        handleMarkRead(notification.uuid);
+        handleMarkRead(notification.id);
       }
     },
     [handleMarkRead],
@@ -780,14 +780,14 @@ const Notifications: React.FC = () => {
     if (selectedIds.length === filteredNotifications.length) {
       setSelectedIds([]);
     } else {
-      setSelectedIds(filteredNotifications.map((n) => n.uuid));
+      setSelectedIds(filteredNotifications.map((n) => n.id));
     }
   }, [selectedIds, filteredNotifications]);
 
   const handleBulkMarkRead = useCallback(() => {
     setNotifications((prev) =>
       prev.map((n) =>
-        selectedIds.includes(n.uuid)
+        selectedIds.includes(n.id)
           ? { ...n, read: true, updated_at: new Date().toISOString() }
           : n,
       ),
@@ -799,7 +799,7 @@ const Notifications: React.FC = () => {
   const handleBulkArchive = useCallback(() => {
     setNotifications((prev) =>
       prev.map((n) =>
-        selectedIds.includes(n.uuid)
+        selectedIds.includes(n.id)
           ? { ...n, archived: true, updated_at: new Date().toISOString() }
           : n,
       ),
@@ -810,7 +810,7 @@ const Notifications: React.FC = () => {
 
   const handleBulkDelete = useCallback(() => {
     setNotifications((prev) =>
-      prev.filter((n) => !selectedIds.includes(n.uuid)),
+      prev.filter((n) => !selectedIds.includes(n.id)),
     );
     setSelectedIds([]);
     toast.success(`${selectedIds.length} notifications deleted`);
@@ -974,18 +974,18 @@ const Notifications: React.FC = () => {
                   </div>
                   {group.notifications.map((notification) => (
                     <div
-                      key={notification.uuid}
+                      key={notification.id}
                       className="flex items-start gap-3 group"
                     >
                       <div className="pl-4 py-3">
                         <input
                           type="checkbox"
-                          checked={selectedIds.includes(notification.uuid)}
+                          checked={selectedIds.includes(notification.id)}
                           onChange={() => {
                             setSelectedIds((prev) =>
-                              prev.includes(notification.uuid)
-                                ? prev.filter((id) => id !== notification.uuid)
-                                : [...prev, notification.uuid],
+                              prev.includes(notification.id)
+                                ? prev.filter((id) => id !== notification.id)
+                                : [...prev, notification.id],
                             );
                           }}
                           className="w-4 h-4 rounded border-border text-primary focus:ring-primary mt-2"

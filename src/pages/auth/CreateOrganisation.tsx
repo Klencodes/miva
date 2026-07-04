@@ -5,7 +5,7 @@ import { Button, Input } from "../../components/common";
 import { usePageTitle } from "../../core/hooks/usePageTitle";
 import { toast } from "sonner";
 import { Building, Mail, Phone, Globe, MapPin, Hash, FileText, CreditCard } from "lucide-react";
-import entity from "../../core/services/entity";
+import organisationService from "../../core/services/entity";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "../../core/contexts/StoreProvider";
 
@@ -21,22 +21,22 @@ interface OrganisationProfileForm {
   zip_code: string;
   registration_number: string;
   tax_id: string;
-  branch: string;
+  branch_name: string;
 }
 
 const initialFormState: OrganisationProfileForm = {
-  name: "MIVA-CRIMP JV",
-  email: "info@mivacrimp.com",
-  phone: "+233 20 123 4567",
-  website: "www.mivacrimp.com",
-  address: "123 Industrial Area",
-  city: "Accra",
-  state: "Greater Accra",
-  country: "Ghana",
-  zip_code: "GA-123-4567",
-  registration_number: "RC-2024-001",
-  tax_id: "TIN-123456789",
-  branch: "Main Shop",
+  name: "",
+  email: "",
+  phone: "",
+  website: "",
+  address: "",
+  city: "",
+  state: "",
+  country: "",
+  zip_code: "",
+  registration_number: "",
+  tax_id: "",
+  branch_name: "Head Quarters",
 };
 
 const URL_PATTERN = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*\/?$/i;
@@ -48,7 +48,8 @@ const CreateOrganisation: React.FC = () => {
   const [errors, setErrors] = useState<Partial<OrganisationProfileForm>>({});
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-  const { setEntity } = useStore()
+  const { setEntity, setStoreEntities, storeEntities } = useStore();
+  
   usePageTitle("Create Organisation");
 
   const validate = useCallback(
@@ -76,7 +77,7 @@ const CreateOrganisation: React.FC = () => {
       if (!data.zip_code) newErrors.zip_code = "ZIP/Postal code is required.";
       if (!data.registration_number) newErrors.registration_number = "Registration number is required.";
       if (!data.tax_id) newErrors.tax_id = "Tax ID is required.";
-      if (!data.branch) newErrors.branch = "branch is required.";
+      if (!data.branch_name) newErrors.branch_name = "Branch name is required.";
       
       return newErrors;
     },
@@ -93,27 +94,62 @@ const CreateOrganisation: React.FC = () => {
       });
     }
   };
-const saveOrganisationProfile = async (organisationData: any): Promise<void> => {
-  try {
-    const response = await entity.create(organisationData);
-    
-    if (!response.success) {
-      throw new Error(response.message || "Failed to create organisation profile.");
-    }
-    setEntity(response.results)
-    toast.success("Success", {
-      description: response.message || "Organisation profile created successfully!",
-    });
 
-    navigate("/dashboard");
-    
-  } catch (error: any) {
-    toast.error("Error", {
-      description: error.message || "Failed to create organisation profile.",
-    });
-    throw error;
-  }
-};
+  const createOrganisation = async (organisationData: any): Promise<void> => {
+    try {
+      // Prepare organisation data
+      const payload = {
+        name: organisationData.name,
+        registration_number: organisationData.registration_number,
+        tax_id: organisationData.tax_id,
+        email: organisationData.email,
+        phone: organisationData.phone,
+        website: organisationData.website,
+        address: organisationData.address,
+        city: organisationData.city,
+        state: organisationData.state,
+        country: organisationData.country,
+        zip_code: organisationData.zip_code,
+        branch_name: organisationData.branch_name || "Head Quarters",
+        currency: "GHS",
+      };
+
+      // Call the API to create organisation with HQ branch
+      const response = await organisationService.create(payload);
+      
+      if (!response.success) {
+        throw new Error(response.message || "Failed to create organisation.");
+      }
+
+      // Set the entity in store (organisation)
+      const organisation = response.results;
+      
+      if (organisation) {
+        // Set the organisation as the current entity
+        setEntity(organisation);
+        
+        // Add to store entities list if not exists
+        const currentEntities = storeEntities || [];
+        const exists = currentEntities.some((e: any) => e.id === organisation.id);
+        if (!exists) {
+          setStoreEntities([...currentEntities, organisation]);
+        }
+      }
+
+      toast.success("Success", {
+        description: response.message || "Organisation created successfully!",
+      });
+
+      navigate("/dashboard");
+      
+    } catch (error: any) {
+      console.error("Error creating organisation:", error);
+      toast.error("Error", {
+        description: error.message || "Failed to create organisation.",
+      });
+      throw error;
+    }
+  };
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -131,6 +167,7 @@ const saveOrganisationProfile = async (organisationData: any): Promise<void> => 
     setLoading(true);
 
     try {
+      // Show agreement modal
       let agreementResult: any = null;
       try {
         agreementResult = await openModal(ReadAgreementModalContent, {
@@ -163,7 +200,7 @@ const saveOrganisationProfile = async (organisationData: any): Promise<void> => 
         marketing_consent: agreementResult.marketingConsent,
       };
 
-      await saveOrganisationProfile(finalFormData);
+      await createOrganisation(finalFormData);
     } catch (error) {
       console.error("Form submission error:", error);
     } finally {
@@ -270,23 +307,24 @@ const saveOrganisationProfile = async (organisationData: any): Promise<void> => 
 
             {/* Right Column */}
             <div className="space-y-5">
-               <Input
-                label="Branch"
-                placeholder="GHS"
+              <Input
+                label="Branch Name"
+                placeholder="Head Quarters"
                 required
-                name="branch"
-                id="branch"
-                value={form.branch}
-                onChange={handleChange("branch")}
-                error={errors.branch}
+                name="branch_name"
+                id="branch_name"
+                value={form.branch_name}
+                onChange={handleChange("branch_name")}
+                error={errors.branch_name}
                 prefixIcon={<CreditCard size={16} />}
               />
+
               <Input
                 label="Tax ID"
                 placeholder="TIN-123456789"
                 required
-                name="taxId"
-                id="taxId"
+                name="tax_id"
+                id="tax_id"
                 value={form.tax_id}
                 onChange={handleChange("tax_id")}
                 error={errors.tax_id}
@@ -364,7 +402,7 @@ const saveOrganisationProfile = async (organisationData: any): Promise<void> => 
               fullWidth
               className={loading ? "opacity-60 cursor-not-allowed" : "hover:opacity-90"}
             >
-            
+              {loading ? "Creating Organisation..." : "Create Organisation"}
             </Button>
           </div>
         </form>

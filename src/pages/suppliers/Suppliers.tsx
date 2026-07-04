@@ -247,7 +247,7 @@ const ListSuppliers: React.FC = () => {
   const handleToggleStatus = async (supplier: Supplier) => {
     try {
       const newStatus = supplier.status === "active" ? "inactive" : "active";
-      const response = await SupplierService.update(supplier.uuid, {
+      const response = await SupplierService.update(supplier.id, {
         status: newStatus,
       });
 
@@ -272,7 +272,7 @@ const ListSuppliers: React.FC = () => {
       sortField: "name",
       value: (item: Supplier) => {
         return [
-          <div className="flex items-center space-x-3" key={item.uuid}>
+          <div className="flex items-center space-x-3" key={item.id}>
             {/* <div className="w-10 h-10 rounded-full bg-primary-100 flex items-center justify-center text-primary-700 font-semibold">
               {item.name?.charAt(0).toUpperCase() || "?"}
             </div> */}
@@ -294,7 +294,7 @@ const ListSuppliers: React.FC = () => {
       header: "CONTACTS",
       value: (item: Supplier) => {
         return [
-          <div className="flex flex-col gap-1" key={item.uuid}>
+          <div className="flex flex-col gap-1" key={item.id}>
             <div className="text-sm text-text flex items-center gap-1">
               <Mail className="w-3 h-3 text-text-light" />
               {item.email || "N/A"}
@@ -319,7 +319,7 @@ const ListSuppliers: React.FC = () => {
       sortField: "total_orders",
       value: (item: Supplier) => {
         return [
-          <div className="flex items-center gap-2" key={item.uuid}>
+          <div className="flex items-center gap-2" key={item.id}>
             <Package className="w-4 h-4 text-text-light" />
             <span className="font-medium">{item.total_orders || 0}</span>
           </div>
@@ -333,7 +333,7 @@ const ListSuppliers: React.FC = () => {
       sortField: "total_spent",
       value: (item: Supplier) => {
         return [
-          <div className="flex items-center gap-2" key={item.uuid}>
+          <div className="flex items-center gap-2" key={item.id}>
             <span className="font-medium">
               {formatCurrency(item.total_spent)}
             </span>
@@ -349,7 +349,7 @@ const ListSuppliers: React.FC = () => {
       sortField: "created_at",
       value: (item: Supplier) => {
         return [
-          <div className="flex items-center gap-2" key={item.uuid}>
+          <div className="flex items-center gap-2" key={item.id}>
             <Calendar className="w-4 h-4 text-text-light" />
             <span className="text-sm text-text">
               {formatDate(item.created_at)}
@@ -365,7 +365,7 @@ const ListSuppliers: React.FC = () => {
       sortField: "status",
       value: (item: Supplier) => {
         return [
-          <div className="flex items-center gap-2" key={item.uuid}>
+          <div className="flex items-center gap-2" key={item.id}>
             <span
               className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(item.status)}`}
             >
@@ -404,7 +404,7 @@ const ListSuppliers: React.FC = () => {
     actions.push({
       title: "Delete",
       icon: "delete",
-      handler: () => handleDeleteSupplier(item.uuid),
+      handler: () => handleDeleteSupplier(item.id),
       classes: "text-danger",
     });
 

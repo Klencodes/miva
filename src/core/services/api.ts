@@ -1,60 +1,112 @@
-// config/api.ts
-import axios, { AxiosInstance, AxiosRequestConfig } from 'axios';
-import { IUser } from '../types';
+// config/api.ts - Fixed error handling
+import axios, { AxiosInstance, AxiosResponse, AxiosError, InternalAxiosRequestConfig, AxiosRequestHeaders } from 'axios';
+import { IUser, Entity } from '../types';
 import { getStoredItem, USER_KEY, ENTITY_KEY } from '../hooks/useStore';
+import {
+  AUTH, CUSTOMERS, DASHBOARD, ENTITIES, EXPENSES, HEALTH,
+  INVENTORY, INVOICES, PAYMENTS, REPORTS, SETTINGS, SUPPLIERS, USERS,
+} from './endpoints';
 
-const BASE_URL = process.env.REACT_APP_API_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:4000/api' : 'https://miva-server.vercel.app/api');
+interface RequestConfig extends InternalAxiosRequestConfig {
+  _skipAuth?: boolean;
+  _skipEntity?: boolean;
+}
+
+// Endpoints that don't need an X-Entity header
+const PUBLIC_PREFIXES = [ENTITIES.BASE, HEALTH.BASE, CUSTOMERS.BASE, SUPPLIERS.BASE, AUTH.CHECK_USERS, USERS.ME_ENTITIES];
+
+function needsEntity(url: string = ''): boolean {
+  const path = url.split('?')[0];
+  return !PUBLIC_PREFIXES.some(p => path === p || path.startsWith(p + '/'));
+}
 
 const client: AxiosInstance = axios.create({
-  baseURL: BASE_URL,
+  baseURL: process.env.NODE_ENV === "development" ? process.env.REACT_APP_API_URL_DEV : process.env.REACT_APP_API_URL_PROD,
   timeout: 30000,
-  withCredentials: true,
-  headers: { 'Content-Type': 'application/json' },
+  headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
 });
 
-// Attach auth token + entity ID to every request
-client.interceptors.request.use((config) => {
-  const user = getStoredItem<IUser | null>(USER_KEY, null);
-  const entity = getStoredItem<any>(ENTITY_KEY, null);
+client.interceptors.request.use((config: RequestConfig) => {
+  if (!config._skipAuth) {
+    const token = getStoredItem<IUser | null>(USER_KEY, null)?.auth_token?.replace(/^"|"$/g, '');
+    if (token) config.headers.Authorization = `Bearer ${token}`;
+  }
 
-  if (user?.auth_token) config.headers.Authorization = `Bearer ${user.auth_token}`;
-  
-  const entityId = entity?.uuid || entity?.entity_id || entity?.id;
-  if (entityId) config.headers['X-Entity'] = entityId;
+  if (!config._skipEntity && needsEntity(config.url)) {
+    const entity = getStoredItem<Entity | null>(ENTITY_KEY, null);
+    if (entity?.id) config.headers['X-Entity'] = entity.id;
+    else delete config.headers['X-Entity'];
+  } else {
+    delete config.headers['X-Entity'];
+  }
+
+  if (process.env.NODE_ENV !== 'production') {
+    // console.log(`🌐 ${config.method?.toUpperCase()} ${config.url}`, config.data ?? '');
+  }
 
   return config;
 });
 
-// Handle 401 → redirect to login
-client.interceptors.response.use(undefined, (error) => {
-  if (error.response?.status === 401) {
-    localStorage.removeItem(USER_KEY);
-    if (window.location.pathname !== '/account/login') {
-      window.location.href = '/account/login?session=expired';
+client.interceptors.response.use(
+  (res: AxiosResponse) => res,
+  (err: AxiosError) => {
+    if (err.response?.status === 401 || err.response?.status === 403) {
+      localStorage.removeItem(USER_KEY);
+      localStorage.removeItem(ENTITY_KEY);
+      window.location.href = '/account/login';
     }
+    
+    // ✅ Extract and throw the error message from response
+    const errorData = err.response?.data as any;
+    if (errorData?.message) {
+      // Create a new error with the message from the server
+      const customError = new Error(errorData.message);
+      // Preserve the response data for additional info
+      (customError as any).response = err.response;
+      (customError as any).status = err.response?.status;
+      return Promise.reject(customError);
+    }
+    
+    return Promise.reject(err);
   }
-  return Promise.reject(error.response?.data || error);
-});
+);
 
-const get  = <T>(url: string, config?: AxiosRequestConfig) => client.get<T>(url, config).then(r => r.data);
-const post = <T>(url: string, data?: any, config?: AxiosRequestConfig) => client.post<T>(url, data, config).then(r => r.data);
-const put  = <T>(url: string, data?: any, config?: AxiosRequestConfig) => client.put<T>(url, data, config).then(r => r.data);
-const patch = <T>(url: string, data?: any, config?: AxiosRequestConfig) => client.patch<T>(url, data, config).then(r => r.data);
-const del  = <T>(url: string, config?: AxiosRequestConfig) => client.delete<T>(url, config).then(r => r.data);
+const apiClient = {
+  postNoToken: <T>(url: string, data?: any, config?: Partial<RequestConfig>) => 
+    client.post<T>(url, data, { ...config, _skipAuth: true, _skipEntity: true } as RequestConfig).then(r => r.data),
+  getNoToken: <T>(url: string, config?: Partial<RequestConfig>) => 
+    client.get<T>(url, { ...config, _skipAuth: true, _skipEntity: true } as RequestConfig).then(r => r.data),  
+  get: <T>(url: string, config?: Partial<RequestConfig>) => 
+    client.get<T>(url, config).then(r => r.data),
+  post: <T>(url: string, data?: any, config?: Partial<RequestConfig>) => 
+    client.post<T>(url, data, config).then(r => r.data),
+  put: <T>(url: string, data?: any, config?: Partial<RequestConfig>) => 
+    client.put<T>(url, data, config).then(r => r.data),
+  patch: <T>(url: string, data?: any, config?: Partial<RequestConfig>) => 
+    client.patch<T>(url, data, config).then(r => r.data),
+  del: <T>(url: string, config?: Partial<RequestConfig>) => 
+    client.delete<T>(url, config).then(r => r.data),
 
-// File upload with optional progress callback
-const upload = <T>(url: string, file: File, fieldName = 'file', onProgress?: (pct: number) => void) => {
+  upload: <T>(url: string, file: File, fieldName: string = 'file', onProgress?: (pct: number) => void, config?: Partial<RequestConfig>): Promise<T> => {
   const form = new FormData();
   form.append(fieldName, file);
-  return client.post<T>(url, form, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-    onUploadProgress: (e) => onProgress?.(Math.round((e.loaded * 100) / (e.total ?? 1))),
+  
+  return client.post<T>(url, form, {...config, headers: {...config?.headers,'Content-Type': 'multipart/form-data',} as AxiosRequestHeaders, 
+    onUploadProgress: (e: any) => {
+      if (onProgress && e.total) {
+        onProgress(Math.round((e.loaded * 100) / e.total));
+      }
+    },
   }).then(r => r.data);
+},
+
+  getUser: () => getStoredItem<IUser | null>(USER_KEY, null),
+  getEntity: () => getStoredItem<Entity | null>(ENTITY_KEY, null),
+  clearAuth: () => { localStorage.removeItem(USER_KEY); localStorage.removeItem(ENTITY_KEY); },
+  setEntity: (entity: Entity | null) =>
+    entity ? localStorage.setItem(ENTITY_KEY, JSON.stringify(entity)) : localStorage.removeItem(ENTITY_KEY),
+  requiresEntityContext: needsEntity,
 };
 
-// Auth helpers
-const getUser   = () => getStoredItem<IUser | null>(USER_KEY, null);
-const getEntity = () => getStoredItem<any>(ENTITY_KEY, null);
-const clearAuth = () => { localStorage.removeItem(USER_KEY); localStorage.removeItem(ENTITY_KEY); };
-// eslint-disable-next-line
-export default { get, post, put, patch, del, upload, getUser, getEntity, clearAuth };
+export default apiClient;
+export { AUTH, CUSTOMERS, DASHBOARD, ENTITIES, EXPENSES, HEALTH, INVENTORY, INVOICES, PAYMENTS, REPORTS, SETTINGS, SUPPLIERS, USERS };

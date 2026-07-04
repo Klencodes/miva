@@ -160,12 +160,12 @@ const SupplierDetails = () => {
   const supplier = modalData?.supplier;
 
   const fetchSupplierData = useCallback(async () => {
-    if (!supplier?.uuid) return;
+    if (!supplier?.id) return;
     setOrderLoading(true);
     try {
       const [ordersResponse, statsResponse] = await Promise.all([
-        SupplierService.getOrders(supplier.uuid, { limit: 50 }),
-        SupplierService.getStats(supplier.uuid),
+        SupplierService.getOrders(supplier.id, { limit: 50 }),
+        SupplierService.getStats(supplier.id),
       ]);
       if (ordersResponse.success)
         setOrders(ordersResponse.results?.orders || []);
@@ -177,7 +177,7 @@ const SupplierDetails = () => {
     } finally {
       setOrderLoading(false);
     }
-  }, [supplier?.uuid]);
+  }, [supplier?.id]);
 
   useEffect(() => {
     fetchSupplierData();
@@ -195,7 +195,7 @@ const SupplierDetails = () => {
       });
       if (result?.confirmed) {
         setLoading(true);
-        const response = await SupplierService.delete(supplier.uuid);
+        const response = await SupplierService.delete(supplier.id);
         if (response.success) {
           toast.success("Deleted", {
             description: "Supplier removed successfully.",
@@ -213,7 +213,7 @@ const SupplierDetails = () => {
   };
 
   const handleExportOrders = async () => {
-    if (!supplier?.uuid) return;
+    if (!supplier?.id) return;
     try {
       const blob = await SupplierService.export({
         format: "excel",
@@ -292,7 +292,7 @@ const SupplierDetails = () => {
                 </span>
               </div>
               {/* <p className="text-xs text-text-light mt-0.5 font-mono">
-                {supplier.id || supplier.uuid?.slice(0, 8)}
+                {supplier.id || supplier.id?.slice(0, 8)}
               </p> */}
             </div>
           </div>
@@ -483,7 +483,7 @@ const SupplierDetails = () => {
             <div>
               <SectionHeading>Record</SectionHeading>
               <div className=" border border-border bg-background overflow-hidden divide-y divide-border p-3">
-                {/* <InfoRow icon={<Building className="w-4 h-4" />} label="Supplier ID" value={<span className="font-mono text-xs">{supplier.id || supplier.uuid?.slice(0, 8) || "—"}</span>} /> */}
+                {/* <InfoRow icon={<Building className="w-4 h-4" />} label="Supplier ID" value={<span className="font-mono text-xs">{supplier.id || supplier.id?.slice(0, 8) || "—"}</span>} /> */}
                 <InfoRow
                   icon={<Calendar className="w-4 h-4" />}
                   label="Added"

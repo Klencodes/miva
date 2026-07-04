@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import AuthService from "../../core/services/auth";
 import { Button, Input } from "../../components/common";
@@ -7,6 +7,7 @@ import { useStore } from "../../core/contexts/StoreProvider";
 import { setStoredItem, USER_KEY } from "../../core/hooks/useStore";
 import { UserRole } from "../../core/types";
 import { usePageTitle } from "../../core/hooks/usePageTitle";
+import userService from "../../core/services/user";
 
 interface LoginForm {
   email: string;
@@ -50,7 +51,7 @@ const Login: React.FC = () => {
   const { setUser, setEntity, adminExists, checkAdminExists } = useStore();
 
   // If no admin exists, redirect to admin creation
-  React.useEffect(() => {
+  useEffect(() => {
     if (adminExists === false) {
       navigate("/create-admin", { replace: true });
     }
@@ -97,10 +98,34 @@ const Login: React.FC = () => {
         // ✅ Step 3: Refresh admin status (force = true, skips stale cache)
         await checkAdminExists(true);
 
-        // ✅ Step 4: Check user role and entity status
+        // ✅ Step 4: Fetch user's entities
+        let entities: any[] = [];
+        let redirectPath = "/dashboard";
+
+        try {
+          const resp = await userService.getMyEntities();
+          entities = resp?.results || [];
+          
+          // ✅ Step 5: Set the first entity if available
+          if (entities.length > 0) {
+            // Get the first entity (organisation)
+            const firstEntity = entities[0];
+            
+            // If the entity has an organisation object, use that
+            if (firstEntity.organisation) {
+              setEntity(firstEntity.organisation);
+            } else {
+              setEntity(firstEntity);
+            }
+          }
+        } catch (err) {
+          console.error("Error fetching entities:", err);
+          // Continue with login even if entities fail
+        }
+
+        // ✅ Step 6: Check user role and entity status
         const userRole = user.role;
-        const hasEntities = user.entities && user.entities.length > 0;
-        let redirectPath = "/dashboard"; // Default path
+        const hasEntities = entities && entities.length > 0;
 
         // Check if user is super_admin
         if (userRole === "super_admin") {
@@ -108,15 +133,12 @@ const Login: React.FC = () => {
           redirectPath = "/dashboard";
         }
         // Check if user is admin
-        else if (userRole === "admin" || userRole === "super_admin") {
+        else if (userRole === "admin") {
           if (hasEntities) {
             // Admin with entities goes to dashboard
-            setEntity(user.entities[0])
-            // setStoredItem(ENTITY_KEY, user.entities[0]);
             redirectPath = "/dashboard";
           } else {
             // Admin without entities goes to create organisation
-            // ✅ FIX: Use navigate instead of window.location.href
             redirectPath = "/account/create-organisation";
           }
         }
@@ -125,18 +147,16 @@ const Login: React.FC = () => {
           if (hasEntities) {
             // Regular user with entities goes to dashboard
             redirectPath = "/dashboard";
-            setEntity(user.entities[0])
-
           } else {
             // Regular user without entities goes to contact admin page
             redirectPath = "/account/access-denied";
           }
         }
 
-        // ✅ Step 5: Navigate to the appropriate page
+        // ✅ Step 7: Navigate to the appropriate page
         navigate(redirectPath, { replace: true });
       } else {
-        setSubmitError("Invalid email or password.");
+        setSubmitError(response.message || "Invalid email or password.");
       }
     } catch (err: any) {
       console.error("Login error:", err);
@@ -169,7 +189,7 @@ const Login: React.FC = () => {
 
         {/* Header */}
         <div className="flex flex-col items-center gap-2.5 mb-7">
-          <img src="/logo.png" width={250} height={90} alt="" />
+          <img src="/logo.png" width={250} height={90} alt="MIVA Prestige Ent" />
         </div>
 
         {/* Server error */}

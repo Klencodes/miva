@@ -1,1122 +1,883 @@
+// pages/knowledge-base/KnowledgeBase.tsx
 import React, { useState, useMemo } from "react";
+import { usePageTitle } from "../../core/hooks/usePageTitle";
 import {
+  Search,
   BookOpen,
-  LayoutDashboard,
-  FileText,
-  Package,
   Users,
-  Truck,
-  UserRound,
-  Settings,
+  Package,
+  FileText,
   DollarSign,
-  ChevronRight,
   Building2,
+  MapPin,
   CreditCard,
-  BarChart3,
+  Settings,
+  Shield,
+  HelpCircle,
+  ChevronRight,
+  ChevronDown,
+  ExternalLink,
+  Copy,
+  Check,
+  Lightbulb,
   AlertCircle,
   CheckCircle,
-  RefreshCw,
+  XCircle,
+  Clock,
+  TrendingUp,
+  TrendingDown,
+  BarChart3,
+  PieChart,
+  Layers,
+  User,
+  Mail,
+  Phone,
+  Globe,
+  Hash,
+  FileCheck,
+  Receipt,
+  Truck,
+  ShoppingBag,
+  Warehouse,
+  Calculator,
+  Printer,
+  Download,
+  Send,
+  Bell,
+  UserCog,
+  Building,
+  Landmark,
+  FolderTree,
   Plus,
-  Filter,
+  Trash2,
+  Edit2,
+  Save,
+  RefreshCw,
+  LogOut,
+  Menu,
+  Sun,
+  Moon,
+  Monitor,
+  Calendar,
+  HardDrive,
+  Palette,
 } from "lucide-react";
-import { usePageTitle } from "../../core/hooks/usePageTitle";
-import { Input } from "../../components/common";
+import { Input, Button } from "../../components/common";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
-
-interface Article {
+interface KnowledgeArticle {
   id: string;
   title: string;
-  description: string;
   category: string;
   icon: React.ReactNode;
   content: React.ReactNode;
   tags: string[];
-  readTime: string;
-  featured?: boolean;
+  author: string;
+  updatedAt: string;
+  isNew?: boolean;
 }
 
 interface Category {
   id: string;
-  name: string;
+  label: string;
   icon: React.ReactNode;
   description: string;
 }
 
-// ─── Categories ─────────────────────────────────────────────────────────────
+// ─── Article Content Components ──────────────────────────────────────────────
 
-const CATEGORIES: Category[] = [
+const ArticleGettingStarted = () => (
+  <div className="space-y-6">
+    <p className="text-text-light">
+      Welcome to the MIVA Prestige Ent - Hydraulic Management System! This guide will help you get started with the platform.
+    </p>
+
+    <div className="bg-primary-5 border border-primary-20 rounded-lg p-4">
+      <h4 className="font-semibold text-text flex items-center gap-2">
+        <Lightbulb className="w-4 h-4 text-primary" />
+        Quick Start
+      </h4>
+      <ol className="mt-2 text-sm text-text-light space-y-2 list-decimal list-inside">
+        <li>Log in with your credentials</li>
+        <li>Select or create an organisation</li>
+        <li>Add your first branch location</li>
+        <li>Start adding inventory items</li>
+        <li>Create your first invoice</li>
+      </ol>
+    </div>
+
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <User className="w-4 h-4 text-primary" />
+          Account Setup
+        </h4>
+        <p className="text-sm text-text-light mt-2">
+          Create your user account, set up your profile, and configure your preferences.
+        </p>
+      </div>
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <Building2 className="w-4 h-4 text-primary" />
+          Organisation Setup
+        </h4>
+        <p className="text-sm text-text-light mt-2">
+          Create your organisation, add branches, and configure business settings.
+        </p>
+      </div>
+    </div>
+  </div>
+);
+
+const ArticleOrganisations = () => (
+  <div className="space-y-6">
+    <p className="text-text-light">
+      Organisations are the top-level entities in the system. Each organisation can have multiple branches.
+    </p>
+
+    <div className="bg-primary-5 border border-primary-20 rounded-lg p-4">
+      <h4 className="font-semibold text-text flex items-center gap-2">
+        <Building2 className="w-4 h-4 text-primary" />
+        Managing Organisations
+      </h4>
+      <ul className="mt-2 text-sm text-text-light space-y-2 list-disc list-inside">
+        <li><strong>Create:</strong> Click "New Organisation" in the management modal</li>
+        <li><strong>Edit:</strong> Click the edit icon (✏️) next to any organisation</li>
+        <li><strong>Switch:</strong> Use the Entity Switcher in the header</li>
+        <li><strong>Delete:</strong> Click the trash icon and confirm deletion</li>
+      </ul>
+    </div>
+
+    <div className="border border-border rounded-lg p-4">
+      <h4 className="font-medium text-text flex items-center gap-2">
+        <MapPin className="w-4 h-4 text-primary" />
+        Branches
+      </h4>
+      <p className="text-sm text-text-light mt-2">
+        Each organisation can have multiple branches. The first branch is automatically set as the headquarters.
+        Branches can have their own contact details and address.
+      </p>
+    </div>
+  </div>
+);
+
+const ArticleInventory = () => (
+  <div className="space-y-6">
+    <p className="text-text-light">
+      The inventory module allows you to track all your hydraulic components and supplies.
+    </p>
+
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <Package className="w-4 h-4 text-primary" />
+          Add Items
+        </h4>
+        <p className="text-sm text-text-light mt-2">
+          Add new inventory items with details like name, type, unit, quantity, and pricing.
+        </p>
+      </div>
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <TrendingUp className="w-4 h-4 text-primary" />
+          Stock Management
+        </h4>
+        <p className="text-sm text-text-light mt-2">
+          Track stock levels, set reorder thresholds, and get notified of low stock items.
+        </p>
+      </div>
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <Warehouse className="w-4 h-4 text-primary" />
+          Bulk Operations
+        </h4>
+        <p className="text-sm text-text-light mt-2">
+          Upload multiple items at once using Excel or JSON templates.
+        </p>
+      </div>
+    </div>
+
+    <div className="bg-amber-5 border border-amber-20 rounded-lg p-4">
+      <h4 className="font-semibold text-text flex items-center gap-2">
+        <AlertCircle className="w-4 h-4 text-amber-500" />
+        Stock Status Indicators
+      </h4>
+      <ul className="mt-2 text-sm text-text-light space-y-1 list-disc list-inside">
+        <li><span className="text-emerald-500">●</span> In Stock - Quantity above threshold</li>
+        <li><span className="text-amber-500">●</span> Low Stock - Quantity at or below threshold</li>
+        <li><span className="text-rose-500">●</span> Out of Stock - Quantity is zero</li>
+      </ul>
+    </div>
+  </div>
+);
+
+const ArticleInvoices = () => (
+  <div className="space-y-6">
+    <p className="text-text-light">
+      Create and manage professional invoices for your customers.
+    </p>
+
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <FileText className="w-4 h-4 text-primary" />
+          Creating Invoices
+        </h4>
+        <ul className="mt-2 text-sm text-text-light space-y-1 list-disc list-inside">
+          <li>Select a customer or create a walk-in</li>
+          <li>Add items from inventory</li>
+          <li>Apply discounts and taxes</li>
+          <li>Set payment terms</li>
+          <li>Save as draft or finalise</li>
+        </ul>
+      </div>
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <CreditCard className="w-4 h-4 text-primary" />
+          Managing Payments
+        </h4>
+        <ul className="mt-2 text-sm text-text-light space-y-1 list-disc list-inside">
+          <li>Record partial or full payments</li>
+          <li>Multiple payment methods: Cash, Mobile Money, Bank, Credit</li>
+          <li>Track payment status (Paid, Partial, Unpaid)</li>
+          <li>Mark invoices as paid</li>
+        </ul>
+      </div>
+    </div>
+
+    <div className="bg-primary-5 border border-primary-20 rounded-lg p-4">
+      <h4 className="font-semibold text-text flex items-center gap-2">
+        <Printer className="w-4 h-4 text-primary" />
+        Invoice Actions
+      </h4>
+      <div className="mt-2 grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+        <span className="px-2 py-1 bg-card rounded border border-border text-center">Print PDF</span>
+        <span className="px-2 py-1 bg-card rounded border border-border text-center">Download</span>
+        <span className="px-2 py-1 bg-card rounded border border-border text-center">Email</span>
+        <span className="px-2 py-1 bg-card rounded border border-border text-center">Duplicate</span>
+      </div>
+    </div>
+  </div>
+);
+
+const ArticleExpenses = () => (
+  <div className="space-y-6">
+    <p className="text-text-light">
+      Track and manage all business expenses efficiently.
+    </p>
+
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <Plus className="w-4 h-4 text-primary" />
+          Add Expenses
+        </h4>
+        <p className="text-sm text-text-light mt-2">
+          Record expenses with title, amount, category, and payment method.
+        </p>
+      </div>
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <Clock className="w-4 h-4 text-primary" />
+          Track Status
+        </h4>
+        <p className="text-sm text-text-light mt-2">
+          Monitor expense status: Pending or Paid. Mark expenses as paid when settled.
+        </p>
+      </div>
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <BarChart3 className="w-4 h-4 text-primary" />
+          Analytics
+        </h4>
+        <p className="text-sm text-text-light mt-2">
+          View expense trends, category breakdowns, and monthly summaries.
+        </p>
+      </div>
+    </div>
+
+    <div className="border border-border rounded-lg p-4">
+      <h4 className="font-medium text-text flex items-center gap-2">
+        <PieChart className="w-4 h-4 text-primary" />
+        Expense Categories
+      </h4>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {['Office Supplies', 'Utilities', 'Rent', 'Salaries', 'Marketing', 'Transport', 'Equipment', 'Food & Drinks', 'Software', 'Maintenance', 'Insurance', 'Travel', 'Training', 'Other'].map(cat => (
+          <span key={cat} className="text-xs px-2 py-1 bg-card border border-border rounded-full">{cat}</span>
+        ))}
+      </div>
+    </div>
+  </div>
+);
+
+const ArticleDashboard = () => (
+  <div className="space-y-6">
+    <p className="text-text-light">
+      The dashboard provides a comprehensive overview of your business performance.
+    </p>
+
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <Building2 className="w-4 h-4 text-primary" />
+          Entity & Branch Filtering
+        </h4>
+        <p className="text-sm text-text-light mt-2">
+          Use the Entity Switcher in the header to filter data by organisation or specific branch.
+        </p>
+      </div>
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <Calendar className="w-4 h-4 text-primary" />
+          Date Range Filter
+        </h4>
+        <p className="text-sm text-text-light mt-2">
+          Filter dashboard data by date range to view specific periods.
+        </p>
+      </div>
+    </div>
+
+    <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+      <div className="bg-card border border-border p-3 text-center">
+        <p className="text-xs text-text-light">Revenue</p>
+        <p className="text-lg font-bold text-text">GHS 0.00</p>
+      </div>
+      <div className="bg-card border border-border p-3 text-center">
+        <p className="text-xs text-text-light">Inventory Value</p>
+        <p className="text-lg font-bold text-text">GHS 0.00</p>
+      </div>
+      <div className="bg-card border border-border p-3 text-center">
+        <p className="text-xs text-text-light">Expenses</p>
+        <p className="text-lg font-bold text-text">GHS 0.00</p>
+      </div>
+      <div className="bg-card border border-border p-3 text-center">
+        <p className="text-xs text-text-light">Net Profit</p>
+        <p className="text-lg font-bold text-text">GHS 0.00</p>
+      </div>
+    </div>
+
+    <div className="bg-primary-5 border border-primary-20 rounded-lg p-4">
+      <h4 className="font-semibold text-text flex items-center gap-2">
+        <RefreshCw className="w-4 h-4 text-primary" />
+        Refresh Data
+      </h4>
+      <p className="text-sm text-text-light mt-1">
+        Click the refresh button to update dashboard data with the latest information.
+      </p>
+    </div>
+  </div>
+);
+
+const ArticleUsers = () => (
+  <div className="space-y-6">
+    <p className="text-text-light">
+      Manage user accounts and access permissions for your team.
+    </p>
+
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <Users className="w-4 h-4 text-primary" />
+          User Roles
+        </h4>
+        <ul className="mt-2 text-sm text-text-light space-y-1">
+          <li><strong>Super Admin:</strong> Full system access</li>
+          <li><strong>Admin:</strong> Manage users, inventory, invoices</li>
+          <li><strong>Sales:</strong> Create and manage invoices</li>
+          <li><strong>Technician:</strong> Manage inventory and assemblies</li>
+          <li><strong>Viewer:</strong> Read-only access</li>
+        </ul>
+      </div>
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <Shield className="w-4 h-4 text-primary" />
+          Permissions
+        </h4>
+        <ul className="mt-2 text-sm text-text-light space-y-1 list-disc list-inside">
+          <li>Edit/Delete Inventory</li>
+          <li>Create/Edit/Delete Invoices</li>
+          <li>Build Assemblies</li>
+          <li>Manage Users</li>
+          <li>View Reports</li>
+          <li>Manage Settings</li>
+        </ul>
+      </div>
+    </div>
+
+    <div className="bg-amber-5 border border-amber-20 rounded-lg p-4">
+      <h4 className="font-semibold text-text flex items-center gap-2">
+        <AlertCircle className="w-4 h-4 text-amber-500" />
+        Entity & Branch Access
+      </h4>
+      <p className="text-sm text-text-light mt-1">
+        Users can be assigned to organisations (all branches) or specific branches for granular access control.
+      </p>
+    </div>
+  </div>
+);
+
+const ArticleSettings = () => (
+  <div className="space-y-6">
+    <p className="text-text-light">
+      Configure your organisation settings and preferences.
+    </p>
+
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <Building2 className="w-4 h-4 text-primary" />
+          Company Settings
+        </h4>
+        <ul className="mt-2 text-sm text-text-light space-y-1 list-disc list-inside">
+          <li>Organisation name</li>
+          <li>Contact details</li>
+          <li>Address information</li>
+          <li>Registration & Tax IDs</li>
+          <li>Currency</li>
+        </ul>
+      </div>
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <Calculator className="w-4 h-4 text-primary" />
+          Tax Settings
+        </h4>
+        <ul className="mt-2 text-sm text-text-light space-y-1 list-disc list-inside">
+          <li>VAT rate</li>
+          <li>NHIL rate</li>
+          <li>GETFund rate</li>
+          <li>COVID-19 Levy</li>
+          <li>Enable/Disable each tax</li>
+        </ul>
+      </div>
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <FileText className="w-4 h-4 text-primary" />
+          Invoice Settings
+        </h4>
+        <ul className="mt-2 text-sm text-text-light space-y-1 list-disc list-inside">
+          <li>Invoice prefix</li>
+          <li>Footer text</li>
+          <li>Watermark</li>
+        </ul>
+      </div>
+    </div>
+
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <Palette className="w-4 h-4 text-primary" />
+          Theme
+        </h4>
+        <p className="text-sm text-text-light mt-2">
+          Choose between Light, Dark, or System theme.
+        </p>
+        <div className="mt-2 flex gap-2">
+          <span className="px-2 py-1 bg-white border border-border rounded text-xs">Light</span>
+          <span className="px-2 py-1 bg-slate-800 border border-border rounded text-xs text-white">Dark</span>
+          <span className="px-2 py-1 bg-card border border-border rounded text-xs">System</span>
+        </div>
+      </div>
+      <div className="border border-border rounded-lg p-4">
+        <h4 className="font-medium text-text flex items-center gap-2">
+          <HardDrive className="w-4 h-4 text-primary" />
+          Backup
+        </h4>
+        <p className="text-sm text-text-light mt-2">
+          Backup your data to a USB drive as Excel files.
+        </p>
+        <Button className="mt-2" size="sm" variant="outline">
+          <Download className="w-4 h-4 mr-1" />
+          Backup Now
+        </Button>
+      </div>
+    </div>
+  </div>
+);
+
+// ─── Knowledge Base Data ────────────────────────────────────────────────────
+
+const knowledgeData: KnowledgeArticle[] = [
   {
     id: "getting-started",
-    name: "Getting Started",
-    icon: <BookOpen className="w-5 h-5" />,
-    description: "Learn the basics of the system",
+    title: "Getting Started",
+    category: "Overview",
+    icon: <BookOpen className="w-4 h-4" />,
+    content: <ArticleGettingStarted />,
+    tags: ["overview", "setup", "quick-start"],
+    author: "System Admin",
+    updatedAt: "2026-07-01",
+    isNew: true,
   },
   {
-    id: "dashboard",
-    name: "Dashboard",
-    icon: <LayoutDashboard className="w-5 h-5" />,
-    description: "Overview and analytics",
-  },
-  {
-    id: "invoices",
-    name: "Invoicing",
-    icon: <FileText className="w-5 h-5" />,
-    description: "Create and manage invoices",
+    id: "organisations",
+    title: "Organisations & Branches",
+    category: "Management",
+    icon: <Building2 className="w-4 h-4" />,
+    content: <ArticleOrganisations />,
+    tags: ["organisations", "branches", "management"],
+    author: "System Admin",
+    updatedAt: "2026-07-01",
   },
   {
     id: "inventory",
-    name: "Inventory",
-    icon: <Package className="w-5 h-5" />,
-    description: "Manage stock and products",
+    title: "Inventory Management",
+    category: "Operations",
+    icon: <Package className="w-4 h-4" />,
+    content: <ArticleInventory />,
+    tags: ["inventory", "stock", "products"],
+    author: "System Admin",
+    updatedAt: "2026-07-01",
   },
   {
-    id: "customers",
-    name: "Customers",
-    icon: <Users className="w-5 h-5" />,
-    description: "Customer management",
-  },
-  {
-    id: "suppliers",
-    name: "Suppliers",
-    icon: <Truck className="w-5 h-5" />,
-    description: "Supplier management",
+    id: "invoices",
+    title: "Invoicing",
+    category: "Operations",
+    icon: <FileText className="w-4 h-4" />,
+    content: <ArticleInvoices />,
+    tags: ["invoices", "payments", "billing"],
+    author: "System Admin",
+    updatedAt: "2026-07-01",
   },
   {
     id: "expenses",
-    name: "Expenses",
-    icon: <DollarSign className="w-5 h-5" />,
-    description: "Track and manage expenses",
+    title: "Expense Tracking",
+    category: "Financial",
+    icon: <DollarSign className="w-4 h-4" />,
+    content: <ArticleExpenses />,
+    tags: ["expenses", "tracking", "financial"],
+    author: "System Admin",
+    updatedAt: "2026-07-01",
   },
   {
-    id: "team",
-    name: "Team & Users",
-    icon: <UserRound className="w-5 h-5" />,
-    description: "User and role management",
+    id: "dashboard",
+    title: "Dashboard & Analytics",
+    category: "Analytics",
+    icon: <BarChart3 className="w-4 h-4" />,
+    content: <ArticleDashboard />,
+    tags: ["dashboard", "analytics", "reports"],
+    author: "System Admin",
+    updatedAt: "2026-07-01",
   },
   {
-    id: "entities",
-    name: "Organisations",
-    icon: <Building2 className="w-5 h-5" />,
-    description: "Multi-entity management",
+    id: "users",
+    title: "User Management",
+    category: "Administration",
+    icon: <Users className="w-4 h-4" />,
+    content: <ArticleUsers />,
+    tags: ["users", "roles", "permissions"],
+    author: "System Admin",
+    updatedAt: "2026-07-01",
   },
   {
     id: "settings",
-    name: "Settings",
-    icon: <Settings className="w-5 h-5" />,
-    description: "System configuration",
-  },
-];
-
-// ─── Articles ──────────────────────────────────────────────────────────────
-
-const ARTICLES: Article[] = [
-  // ─── Getting Started ──────────────────────────────────────────────────────
-  {
-    id: "welcome",
-    title: "Welcome to the System",
-    description: "An overview of the key features and how to get started",
-    category: "getting-started",
-    icon: <BookOpen className="w-5 h-5" />,
-    readTime: "5 min",
-    featured: true,
-    tags: ["welcome", "overview", "introduction"],
-    content: (
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-text">
-          Welcome to Your Business Management System
-        </h2>
-        <p className="text-text-light">
-          This comprehensive system is designed to help you manage your business
-          operations efficiently. From invoicing to inventory management,
-          customer relationships to expense tracking, everything you need is in
-          one place.
-        </p>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-          <div className="bg-primary-10 p-4 rounded-lg">
-            <h3 className="font-semibold text-primary">Quick Start Guide</h3>
-            <ol className="list-decimal list-inside text-sm text-text-light space-y-1 mt-2">
-              <li>Set up your organisation profile</li>
-              <li>Add team members and assign roles</li>
-              <li>Create your first customer</li>
-              <li>Generate your first invoice</li>
-              <li>Track your expenses</li>
-            </ol>
-          </div>
-          <div className="bg-emerald-10 p-4 rounded-lg">
-            <h3 className="font-semibold text-emerald-600">Key Features</h3>
-            <ul className="list-disc list-inside text-sm text-text-light space-y-1 mt-2">
-              <li>Invoice creation and management</li>
-              <li>Inventory tracking</li>
-              <li>Customer and supplier management</li>
-              <li>Expense tracking</li>
-              <li>Team collaboration</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    ),
-  },
-  {
-    id: "navigating-the-system",
-    title: "Navigating the System",
-    description: "Learn how to navigate through different modules",
-    category: "getting-started",
-    icon: <BookOpen className="w-5 h-5" />,
-    readTime: "3 min",
-    tags: ["navigation", "sidebar", "layout"],
-    content: (
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-text">System Navigation</h2>
-        <p className="text-text-light">
-          The system is organized into modules accessible from the sidebar:
-        </p>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className="border border-border rounded-lg p-3">
-            <div className="flex items-center gap-2 text-primary font-medium">
-              <LayoutDashboard className="w-4 h-4" />
-              Dashboard
-            </div>
-            <p className="text-sm text-text-light mt-1">
-              Overview of key metrics and recent activity
-            </p>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <div className="flex items-center gap-2 text-primary font-medium">
-              <FileText className="w-4 h-4" />
-              Invoicing
-            </div>
-            <p className="text-sm text-text-light mt-1">
-              Create, send, and manage invoices
-            </p>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <div className="flex items-center gap-2 text-primary font-medium">
-              <Package className="w-4 h-4" />
-              Inventory
-            </div>
-            <p className="text-sm text-text-light mt-1">
-              Track stock levels and manage products
-            </p>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <div className="flex items-center gap-2 text-primary font-medium">
-              <DollarSign className="w-4 h-4" />
-              Expenses
-            </div>
-            <p className="text-sm text-text-light mt-1">
-              Track and manage business expenses
-            </p>
-          </div>
-        </div>
-      </div>
-    ),
-  },
-  {
-    id: "organisation-entities",
-    title: "Understanding Organisations (Entities)",
-    description: "Learn about multi-entity management",
-    category: "getting-started",
-    icon: <Building2 className="w-5 h-5" />,
-    readTime: "4 min",
-    tags: ["entities", "organisations", "multi-entity"],
-    content: (
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-text">
-          Organisation Management
-        </h2>
-        <p className="text-text-light">
-          The system supports multiple organisations (entities) under one
-          account. This is useful for:
-        </p>
-        <ul className="list-disc list-inside text-text-light space-y-1">
-          <li>Managing multiple business branches</li>
-          <li>Separating different business units</li>
-          <li>Multi-company operations</li>
-          <li>Franchise management</li>
-        </ul>
-        <div className="bg-amber-10 p-4 rounded-lg border border-amber-200">
-          <h3 className="font-semibold text-amber-700 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4" />
-            How to Switch Organisations
-          </h3>
-          <p className="text-sm text-amber-700 mt-1">
-            Click on the organisation name in the sidebar dropdown to switch
-            between different entities. All data is isolated per organisation.
-          </p>
-        </div>
-      </div>
-    ),
-  },
-
-  // ─── Dashboard ────────────────────────────────────────────────────────────
-  {
-    id: "dashboard-overview",
-    title: "Dashboard Overview",
-    description: "Understanding your business metrics at a glance",
-    category: "dashboard",
-    icon: <LayoutDashboard className="w-5 h-5" />,
-    readTime: "3 min",
-    tags: ["dashboard", "metrics", "analytics"],
-    content: (
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-text">Dashboard Overview</h2>
-        <p className="text-text-light">
-          The dashboard provides a high-level view of your business performance
-          with key metrics and recent activity.
-        </p>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text">Key Metrics</h4>
-            <ul className="text-sm text-text-light space-y-1 mt-2">
-              <li>• Total Revenue</li>
-              <li>• Outstanding Invoices</li>
-              <li>• Low Stock Alerts</li>
-              <li>• Monthly Trends</li>
-            </ul>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text">Charts & Reports</h4>
-            <ul className="text-sm text-text-light space-y-1 mt-2">
-              <li>• Weekly Sales</li>
-              <li>• Category Breakdown</li>
-              <li>• Invoice Status</li>
-              <li>• Expense Trends</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    ),
-  },
-
-  // ─── Invoicing ────────────────────────────────────────────────────────────
-  {
-    id: "create-invoice",
-    title: "Creating an Invoice",
-    description: "Step-by-step guide to creating professional invoices",
-    category: "invoices",
-    icon: <FileText className="w-5 h-5" />,
-    readTime: "5 min",
-    featured: true,
-    tags: ["invoice", "create", "billing"],
-    content: (
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-text">Creating an Invoice</h2>
-        <ol className="list-decimal list-inside text-text-light space-y-2">
-          <li>
-            Navigate to <strong>Invoicing</strong> from the sidebar
-          </li>
-          <li>
-            Click the <strong>+ New Invoice</strong> button
-          </li>
-          <li>Select or create a customer</li>
-          <li>Add line items with description, quantity, and price</li>
-          <li>Set discounts, VAT, and other charges (if applicable)</li>
-          <li>Choose invoice status: Draft, Quoted, or Invoiced</li>
-          <li>
-            Click <strong>Save</strong> or <strong>Save & Send</strong>
-          </li>
-        </ol>
-        <div className="bg-primary-10 p-4 rounded-lg">
-          <h4 className="font-semibold text-primary">💡 Pro Tip</h4>
-          <p className="text-sm text-text-light">
-            Use the "Save & Send" option to email the invoice directly to your
-            customer as a PDF.
-          </p>
-        </div>
-      </div>
-    ),
-  },
-  {
-    id: "invoice-payments",
-    title: "Managing Invoice Payments",
-    description: "How to record and track payments",
-    category: "invoices",
-    icon: <CreditCard className="w-5 h-5" />,
-    readTime: "4 min",
-    tags: ["payments", "invoice", "receiving"],
-    content: (
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-text">Recording Payments</h2>
-        <ol className="list-decimal list-inside text-text-light space-y-2">
-          <li>Open the invoice you want to record payment for</li>
-          <li>
-            Click the <strong>+ Add Payment</strong> button
-          </li>
-          <li>Enter the payment amount (partial or full)</li>
-          <li>
-            Select payment method: Cash, Bank, Mobile Money, or Credit Card
-          </li>
-          <li>Add reference number if applicable</li>
-          <li>
-            Click <strong>Save Payment</strong>
-          </li>
-        </ol>
-        <p className="text-text-light">
-          Payments will automatically update the invoice status and remaining
-          balance.
-        </p>
-      </div>
-    ),
-  },
-  {
-    id: "invoice-status",
-    title: "Understanding Invoice Statuses",
-    description: "What each invoice status means",
-    category: "invoices",
-    icon: <AlertCircle className="w-5 h-5" />,
-    readTime: "3 min",
-    tags: ["status", "invoice", "workflow"],
-    content: (
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-text">
-          Invoice Statuses Explained
-        </h2>
-        <div className="grid grid-cols-1 gap-3">
-          <div className="border border-border rounded-lg p-3">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 bg-gray-200 text-gray-700 rounded-full text-xs">
-                Draft
-              </span>
-              <span className="text-sm text-text-light">
-                Work in progress, not yet finalized
-              </span>
-            </div>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-full text-xs">
-                Quoted
-              </span>
-              <span className="text-sm text-text-light">
-                Sent as a quote, awaiting acceptance
-              </span>
-            </div>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 bg-primary-10 text-primary rounded-full text-xs">
-                Invoiced
-              </span>
-              <span className="text-sm text-text-light">
-                Finalized and sent to customer
-              </span>
-            </div>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-xs">
-                Partially
-              </span>
-              <span className="text-sm text-text-light">
-                Partial payment received
-              </span>
-            </div>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-xs">
-                Paid
-              </span>
-              <span className="text-sm text-text-light">Fully paid</span>
-            </div>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 bg-red-100 text-red-700 rounded-full text-xs">
-                Cancelled
-              </span>
-              <span className="text-sm text-text-light">Cancelled by user</span>
-            </div>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-xs">
-                Overdue
-              </span>
-              <span className="text-sm text-text-light">
-                Payment past due date
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-    ),
-  },
-
-  // ─── Inventory ─────────────────────────────────────────────────────────────
-  {
-    id: "inventory-management",
-    title: "Managing Inventory",
-    description: "Track and manage your products efficiently",
-    category: "inventory",
-    icon: <Package className="w-5 h-5" />,
-    readTime: "5 min",
-    tags: ["inventory", "stock", "products"],
-    content: (
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-text">
-          Inventory Management
-        </h2>
-        <div className="space-y-3">
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text flex items-center gap-2">
-              <Plus className="w-4 h-4 text-primary" />
-              Adding Products
-            </h4>
-            <p className="text-sm text-text-light mt-1">
-              Click the <strong>Add Item</strong> button to create new products.
-              Include details like name, part number, type, unit, cost, price,
-              and reorder threshold.
-            </p>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-amber-600" />
-              Stock Alerts
-            </h4>
-            <p className="text-sm text-text-light mt-1">
-              Products with low stock (quantity ≤ reorder threshold) are
-              highlighted in amber. Out-of-stock items are shown in red.
-            </p>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text flex items-center gap-2">
-              <RefreshCw className="w-4 h-4 text-emerald-600" />
-              Stock Adjustments
-            </h4>
-            <p className="text-sm text-text-light mt-1">
-              Use the <strong>+</strong> and <strong>-</strong> buttons on each
-              product to quickly adjust stock levels. For bulk adjustments, use
-              the edit feature.
-            </p>
-          </div>
-        </div>
-      </div>
-    ),
-  },
-  {
-    id: "inventory-categories",
-    title: "Product Categories & Types",
-    description: "Organize your inventory with categories",
-    category: "inventory",
-    icon: <Filter className="w-5 h-5" />,
-    readTime: "3 min",
-    tags: ["categories", "types", "organization"],
-    content: (
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-text">Organizing Products</h2>
-        <p className="text-text-light">
-          Products can be categorized by type for better organization and
-          filtering:
-        </p>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="border border-border rounded-lg p-3">
-            <span className="inline-block px-2 py-0.5 bg-primary-10 text-primary rounded-full text-xs">
-              Hose
-            </span>
-            <p className="text-sm text-text-light mt-1">
-              Hydraulic hoses and tubing
-            </p>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <span className="inline-block px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-xs">
-              Fitting
-            </span>
-            <p className="text-sm text-text-light mt-1">
-              Connectors and adapters
-            </p>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <span className="inline-block px-2 py-0.5 bg-amber-100 text-amber-700 rounded-full text-xs">
-              Ferrule
-            </span>
-            <p className="text-sm text-text-light mt-1">Crimping ferrules</p>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <span className="inline-block px-2 py-0.5 bg-purple-100 text-purple-700 rounded-full text-xs">
-              Adapter
-            </span>
-            <p className="text-sm text-text-light mt-1">Conversion adapters</p>
-          </div>
-        </div>
-      </div>
-    ),
-  },
-
-  // ─── Customers ────────────────────────────────────────────────────────────
-  {
-    id: "customer-management",
-    title: "Managing Customers",
-    description: "Build and maintain your customer database",
-    category: "customers",
-    icon: <Users className="w-5 h-5" />,
-    readTime: "4 min",
-    tags: ["customers", "crm", "contacts"],
-    content: (
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-text">Customer Management</h2>
-        <div className="space-y-3">
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text">Adding Customers</h4>
-            <p className="text-sm text-text-light mt-1">
-              Click <strong>Add Customer</strong> to create a new customer
-              profile. Required fields include name, email, and phone number.
-              You can also add address and tax ID information.
-            </p>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text">Customer Insights</h4>
-            <p className="text-sm text-text-light mt-1">
-              Each customer profile shows their invoice history, total spent,
-              outstanding balance, and recent transactions.
-            </p>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text">Customer Status</h4>
-            <p className="text-sm text-text-light mt-1">
-              Customers can be marked as{" "}
-              <span className="text-emerald-600">Active</span> or
-              <span className="text-red-600"> Inactive</span>. Inactive
-              customers won't appear in invoice creation dropdowns.
-            </p>
-          </div>
-        </div>
-      </div>
-    ),
-  },
-
-  // ─── Suppliers ────────────────────────────────────────────────────────────
-  {
-    id: "supplier-management",
-    title: "Managing Suppliers",
-    description: "Keep track of your business suppliers",
-    category: "suppliers",
-    icon: <Truck className="w-5 h-5" />,
-    readTime: "3 min",
-    tags: ["suppliers", "vendors", "purchasing"],
-    content: (
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-text">Supplier Management</h2>
-        <p className="text-text-light">
-          Maintain a comprehensive list of your suppliers to streamline
-          purchasing and expense tracking.
-        </p>
-        <div className="grid grid-cols-1 gap-3">
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text">Key Supplier Information</h4>
-            <ul className="text-sm text-text-light space-y-1 mt-2">
-              <li>• Company name and contact details</li>
-              <li>• Tax ID and registration number</li>
-              <li>• Address and location</li>
-              <li>• Supplier status (Active/Inactive)</li>
-            </ul>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text">Supplier Integration</h4>
-            <p className="text-sm text-text-light mt-1">
-              Suppliers are linked to expense tracking and inventory management
-              for complete visibility of your business operations.
-            </p>
-          </div>
-        </div>
-      </div>
-    ),
-  },
-
-  // ─── Expenses ─────────────────────────────────────────────────────────────
-  {
-    id: "expense-tracking",
-    title: "Tracking Expenses",
-    description: "Monitor your business spending",
-    category: "expenses",
-    icon: <DollarSign className="w-5 h-5" />,
-    readTime: "5 min",
-    featured: true,
-    tags: ["expenses", "spending", "tracking"],
-    content: (
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-text">Expense Tracking</h2>
-        <div className="space-y-3">
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text flex items-center gap-2">
-              <Plus className="w-4 h-4 text-primary" />
-              Adding Expenses
-            </h4>
-            <p className="text-sm text-text-light mt-1">
-              Click <strong>Add Expense</strong> to record a new expense.
-              Include title, category, amount, date, and payment method.
-            </p>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text flex items-center gap-2">
-              <CheckCircle className="w-4 h-4 text-emerald-600" />
-              Expense Approval Workflow
-            </h4>
-            <p className="text-sm text-text-light mt-1">
-              Expenses start as <span className="text-amber-600">Pending</span>.
-              They can be marked as
-              <span className="text-emerald-600"> Paid</span> once approved.
-              Only pending expenses can be edited or deleted.
-            </p>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text flex items-center gap-2">
-              <BarChart3 className="w-4 h-4 text-primary" />
-              Expense Analytics
-            </h4>
-            <p className="text-sm text-text-light mt-1">
-              View spending trends by category and over time. The dashboard
-              shows total expenses, paid vs pending amounts, and category
-              breakdowns.
-            </p>
-          </div>
-        </div>
-      </div>
-    ),
-  },
-
-  // ─── Team & Users ─────────────────────────────────────────────────────────
-  {
-    id: "user-management",
-    title: "Managing Team Members",
-    description: "Add and manage user accounts",
-    category: "team",
-    icon: <UserRound className="w-5 h-5" />,
-    readTime: "4 min",
-    tags: ["users", "team", "roles"],
-    content: (
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-text">Team Management</h2>
-        <div className="space-y-3">
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text">Adding Users</h4>
-            <p className="text-sm text-text-light mt-1">
-              Navigate to <strong>Team</strong> and click{" "}
-              <strong>Add User</strong>. Enter their details and assign a role.
-            </p>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text">User Roles</h4>
-            <ul className="text-sm text-text-light space-y-2 mt-2">
-              <li>
-                <span className="text-primary font-medium">Admin</span> - Manage
-                all modules
-              </li>
-              <li>
-                <span className="text-primary font-medium">Sales</span> - Create
-                invoices and manage customers
-              </li>
-              <li>
-                <span className="text-primary font-medium">
-                  Inventory Manager
-                </span>{" "}
-                - Manage stock and products
-              </li>
-              <li>
-                <span className="text-primary font-medium">Viewer</span> -
-                Read-only access
-              </li>
-            </ul>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text">User Permissions</h4>
-            <p className="text-sm text-text-light mt-1">
-              Each role has specific permissions. Users can be activated or
-              deactivated as needed.
-            </p>
-          </div>
-        </div>
-      </div>
-    ),
-  },
-
-  // ─── Organisations ────────────────────────────────────────────────────────
-  {
-    id: "entity-management",
-    title: "Managing Organisations",
-    description: "Configure and manage business entities",
-    category: "entities",
-    icon: <Building2 className="w-5 h-5" />,
-    readTime: "4 min",
-    tags: ["entities", "organisations", "branches"],
-    content: (
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-text">
-          Organisation Management
-        </h2>
-        <div className="space-y-3">
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text">Creating Organisations</h4>
-            <p className="text-sm text-text-light mt-1">
-              Admins can create new organisations from the{" "}
-              <strong>Organisations</strong> section. Each organisation has its
-              own:
-            </p>
-            <ul className="text-sm text-text-light list-disc list-inside mt-1">
-              <li>Name and contact details</li>
-              <li>Address and location</li>
-              <li>Tax and registration numbers</li>
-              <li>Currency and settings</li>
-            </ul>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text">
-              Assigning Users to Organisations
-            </h4>
-            <p className="text-sm text-text-light mt-1">
-              Users can be assigned to one or multiple organisations. Each user
-              has a primary organisation for default operations.
-            </p>
-          </div>
-        </div>
-      </div>
-    ),
-  },
-
-  // ─── Settings ─────────────────────────────────────────────────────────────
-  {
-    id: "system-settings",
-    title: "System Settings",
-    description: "Configure your system preferences",
-    category: "settings",
-    icon: <Settings className="w-5 h-5" />,
-    readTime: "3 min",
+    title: "Settings & Configuration",
+    category: "Administration",
+    icon: <Settings className="w-4 h-4" />,
+    content: <ArticleSettings />,
     tags: ["settings", "configuration", "preferences"],
-    content: (
-      <div className="space-y-4">
-        <h2 className="text-xl font-semibold text-text">
-          System Configuration
-        </h2>
-        <div className="grid grid-cols-1 gap-3">
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text">General Settings</h4>
-            <ul className="text-sm text-text-light space-y-1 mt-2">
-              <li>• Organisation profile</li>
-              <li>• Currency and tax settings</li>
-              <li>• Invoice numbering and formatting</li>
-            </ul>
-          </div>
-          <div className="border border-border rounded-lg p-3">
-            <h4 className="font-medium text-text">Security</h4>
-            <ul className="text-sm text-text-light space-y-1 mt-2">
-              <li>• User authentication</li>
-              <li>• Password policies</li>
-              <li>• Session management</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    ),
+    author: "System Admin",
+    updatedAt: "2026-07-01",
   },
 ];
 
-// ─── Component ──────────────────────────────────────────────────────────────
+// ─── Categories ─────────────────────────────────────────────────────────────
+
+const categories: Category[] = [
+  { id: "all", label: "All Articles", icon: <BookOpen className="w-4 h-4" />, description: "All knowledge base articles" },
+  { id: "Overview", label: "Overview", icon: <HelpCircle className="w-4 h-4" />, description: "Getting started and overview" },
+  { id: "Management", label: "Management", icon: <Building2 className="w-4 h-4" />, description: "Organisation and branch management" },
+  { id: "Operations", label: "Operations", icon: <Package className="w-4 h-4" />, description: "Inventory and invoicing" },
+  { id: "Financial", label: "Financial", icon: <DollarSign className="w-4 h-4" />, description: "Expenses and financial tracking" },
+  { id: "Analytics", label: "Analytics", icon: <BarChart3 className="w-4 h-4" />, description: "Dashboard and reports" },
+  { id: "Administration", label: "Administration", icon: <Shield className="w-4 h-4" />, description: "Users and settings" },
+];
+
+// ─── Main Component ──────────────────────────────────────────────────────────
 
 const KnowledgeBase: React.FC = () => {
   usePageTitle("Knowledge Base");
+
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [selectedArticle, setSelectedArticle] = useState<Article | null>(null);
-  //eslint-disable-next-line
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [selectedArticle, setSelectedArticle] = useState<KnowledgeArticle | null>(null);
+  const [expandedSections, setExpandedSections] = useState<Set<string>>(new Set());
+  const [copied, setCopied] = useState(false);
 
   // ── Filtered Articles ─────────────────────────────────────────────────────
+
   const filteredArticles = useMemo(() => {
-    let articles = ARTICLES;
-
-    // Filter by search
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      articles = articles.filter(
-        (a) =>
-          a.title.toLowerCase().includes(query) ||
-          a.description.toLowerCase().includes(query) ||
-          a.tags.some((t) => t.toLowerCase().includes(query)),
-      );
-    }
-
-    // Filter by category
-    if (selectedCategory) {
-      articles = articles.filter((a) => a.category === selectedCategory);
-    }
-
-    return articles;
+    return knowledgeData.filter(article => {
+      const matchesSearch = article.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        article.tags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        article.category.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesCategory = selectedCategory === "all" || article.category === selectedCategory;
+      return matchesSearch && matchesCategory;
+    });
   }, [searchQuery, selectedCategory]);
 
-  // ── Featured Articles ─────────────────────────────────────────────────────
-  const featuredArticles = useMemo(() => {
-    return ARTICLES.filter((a) => a.featured);
-  }, []);
+  // ── Get Category Icon ─────────────────────────────────────────────────────
 
-  const handleArticleSelect = (article: Article) => {
-    setSelectedArticle(article);
-    // On mobile, scroll to top
-    window.scrollTo({ top: 0, behavior: "smooth" });
+  const getCategoryIcon = (categoryName: string) => {
+    const found = categories.find(c => c.label === categoryName);
+    return found?.icon || <HelpCircle className="w-4 h-4" />;
   };
 
-  const handleBack = () => {
-    setSelectedArticle(null);
+  // ── Toggle Section ────────────────────────────────────────────────────────
+
+  const toggleSection = (id: string) => {
+    setExpandedSections(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   };
 
   // ── Copy Link ─────────────────────────────────────────────────────────────
-  //   const [copied, setCopied] = useState(false);
-  //   const handleCopyLink = useCallback((articleId: string) => {
-  //     const url = `${window.location.origin}/knowledge-base/${articleId}`;
-  //     navigator.clipboard.writeText(url);
-  //     setCopied(true);
-  //     setTimeout(() => setCopied(false), 2000);
-  //   }, []);
 
-  // ── Render ────────────────────────────────────────────────────────────────
+  const copyLink = (articleId: string) => {
+    const url = `${window.location.origin}/knowledge-base?article=${articleId}`;
+    navigator.clipboard.writeText(url);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  // ── Set Initial Article from URL ─────────────────────────────────────────
+
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const articleId = params.get('article');
+    if (articleId) {
+      const article = knowledgeData.find(a => a.id === articleId);
+      if (article) setSelectedArticle(article);
+    }
+  }, []);
 
   return (
-    <div className="">
-      <div className="flex justify-between items-center pb-4">
-        <div>
-          <h2 className="text-2xl font-bold text-text">Knowledge Base</h2>
-          <p className="text-text-light text-sm">
-            Learn how to use the system effectively
-          </p>
+    <div className="h-full bg-background">
+      <div className="max-w-7xl mx-auto px-4 py-6">
+
+        {/* ── Header ───────────────────────────────────────────────────────── */}
+
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+          <div>
+            <div className="flex items-center gap-2">
+              <BookOpen className="w-6 h-6 text-primary" />
+              <h1 className="text-2xl font-bold text-text">Knowledge Base</h1>
+            </div>
+            <p className="text-text-light text-sm mt-1">
+              Find answers, guides, and documentation for using the MIVA Prestige Ent system
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-text-light">
+              {knowledgeData.length} articles
+            </span>
+          </div>
         </div>
-        <div className="flex min-w-[200px]">
+
+        {/* ── Search & Filter ──────────────────────────────────────────────── */}
+
+        <div className="flex flex-col md:flex-row gap-4 mb-6">
+          <div className="flex-1">
             <Input
-          label="Search articles"
-          type="search"
-          placeholder="Search articles..."
-          value={searchQuery}
-          onChange={(value: string) => setSearchQuery(value)}
-        />
-        </div>
-      </div>
-
-      {/* Main Content */}
-      <div className="flex-1 overflow-hidden">
-        {selectedArticle ? (
-          // ─── Article Detail View ──────────────────────────────────────────
-          <div className="h-full overflow-y-auto">
-            <div className="max-w-6xl mx-auto px-4 py-6">
-              {/* Back button */}
+              type="search"
+              placeholder="Search articles..."
+              value={searchQuery}
+              onChange={setSearchQuery}
+              prefixIcon={<Search size={16} />}
+            />
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-2">
+            {categories.map(cat => (
               <button
-                onClick={handleBack}
-                className="flex items-center gap-2 text-text-light hover:text-primary transition-colors mb-4"
+                key={cat.id}
+                onClick={() => setSelectedCategory(cat.id)}
+                className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+                  selectedCategory === cat.id
+                    ? 'bg-primary text-white'
+                    : 'bg-card border border-border text-text-light hover:bg-white/5'
+                }`}
               >
-                <ChevronRight className="w-4 h-4 rotate-180" />
-                Back to articles
+                {cat.icon}
+                {cat.label}
               </button>
+            ))}
+          </div>
+        </div>
 
-              {/* Article header */}
-              <div className="mb-6">
-                <div className="flex items-center gap-2 text-sm text-text-light mb-2">
-                  <span className="px-2 py-0.5 bg-primary-10 text-primary rounded-full text-xs">
-                    {selectedArticle.category}
-                  </span>
-                  <span>•</span>
-                  <span>{selectedArticle.readTime} read</span>
-                </div>
-                <h1 className="text-2xl font-bold text-text">
-                  {selectedArticle.title}
-                </h1>
-                <p className="text-text-light mt-1">
-                  {selectedArticle.description}
+        {/* ── Main Content ────────────────────────────────────────────────── */}
+
+        <div className="flex flex-col lg:flex-row gap-6">
+          {/* ── Sidebar ────────────────────────────────────────────────────── */}
+
+          <div className="lg:w-80 flex-shrink-0">
+            <div className="bg-card border border-border rounded-xl overflow-hidden sticky top-6">
+              <div className="px-4 py-3 border-b border-border">
+                <h3 className="text-sm font-semibold text-text">Articles</h3>
+                <p className="text-xs text-text-light">
+                  {filteredArticles.length} {filteredArticles.length === 1 ? 'result' : 'results'}
                 </p>
               </div>
-
-              {/* Article content */}
-              <div className="bg-card border border-border rounded-lg p-6">
-                {selectedArticle.content}
+              <div className="max-h-[600px] overflow-y-auto p-2 space-y-1">
+                {filteredArticles.length === 0 ? (
+                  <div className="text-center py-8">
+                    <HelpCircle className="w-8 h-8 text-text-light/30 mx-auto mb-2" />
+                    <p className="text-sm text-text-light">No articles found</p>
+                    <p className="text-xs text-text-light/50">Try adjusting your search</p>
+                  </div>
+                ) : (
+                  filteredArticles.map(article => (
+                    <button
+                      key={article.id}
+                      onClick={() => setSelectedArticle(article)}
+                      className={`w-full text-left px-3 py-2 rounded-lg transition-colors ${
+                        selectedArticle?.id === article.id
+                          ? 'bg-primary/10 text-primary'
+                          : 'hover:bg-white/5 text-text-light'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="text-text-light/50">{article.icon}</span>
+                        <span className="text-sm font-medium flex-1 truncate">{article.title}</span>
+                      </div>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-[10px] text-text-light/50">{article.category}</span>
+                        {article.isNew && (
+                          <span className="text-[8px] px-1.5 py-0.5 bg-primary/20 text-primary rounded-full">New</span>
+                        )}
+                      </div>
+                    </button>
+                  ))
+                )}
               </div>
+            </div>
+          </div>
 
-              {/* Tags */}
-              {selectedArticle.tags.length > 0 && (
-                <div className="mt-6">
-                  <p className="text-sm font-medium text-text mb-2">Tags</p>
-                  <div className="flex flex-wrap gap-2">
-                    {selectedArticle.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="px-2.5 py-0.5 bg-background border border-border rounded-full text-xs text-text-light"
-                        onClick={() => {
-                          setSearchQuery(tag);
-                          handleBack();
-                        }}
-                        style={{ cursor: "pointer" }}
+          {/* ── Article Content ───────────────────────────────────────────── */}
+
+          <div className="flex-1 min-w-0">
+            {selectedArticle ? (
+              <div className="bg-card border border-border rounded-xl overflow-hidden">
+                {/* Article Header */}
+                <div className="px-6 py-4 border-b border-border">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-text-light/50">{selectedArticle.icon}</span>
+                        <h2 className="text-xl font-bold text-text">{selectedArticle.title}</h2>
+                        {selectedArticle.isNew && (
+                          <span className="text-[10px] px-2 py-0.5 bg-primary/20 text-primary rounded-full">New</span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-3 mt-1">
+                        <span className="text-xs text-text-light/50">{selectedArticle.category}</span>
+                        <span className="text-xs text-text-light/30">•</span>
+                        <span className="text-xs text-text-light/50">Updated {selectedArticle.updatedAt}</span>
+                        <span className="text-xs text-text-light/30">•</span>
+                        <span className="text-xs text-text-light/50">By {selectedArticle.author}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <button
+                        onClick={() => copyLink(selectedArticle.id)}
+                        className="p-2 rounded-lg hover:bg-white/5 transition-colors text-text-light/50 hover:text-text-light"
+                        title="Copy link"
                       >
+                        {copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
+                      </button>
+                      <button
+                        onClick={() => window.open(`/knowledge-base?article=${selectedArticle.id}`, '_blank')}
+                        className="p-2 rounded-lg hover:bg-white/5 transition-colors text-text-light/50 hover:text-text-light"
+                        title="Open in new tab"
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1 mt-2">
+                    {selectedArticle.tags.map(tag => (
+                      <span key={tag} className="text-[9px] px-2 py-0.5 bg-white/5 rounded-full text-text-light/50">
                         #{tag}
                       </span>
                     ))}
                   </div>
                 </div>
-              )}
-            </div>
-          </div>
-        ) : (
-          // ─── Categories & Articles List View ────────────────────────────
-          <div className="h-full overflow-y-auto">
-            <div className="max-w-6xl mx-auto px-4 py-6">
-              {/* Featured Articles */}
-              {!searchQuery && !selectedCategory && (
-                <div className="mb-8">
-                  <h2 className="text-lg font-semibold text-text mb-3">
-                    Featured Articles
-                  </h2>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {featuredArticles.map((article) => (
-                      <div
-                        key={article.id}
-                        className="bg-card border border-border rounded-lg p-4 hover:shadow-md transition-shadow cursor-pointer"
-                        onClick={() => handleArticleSelect(article)}
-                      >
-                        <div className="flex items-start gap-3">
-                          <div className="p-2 bg-primary-10 rounded-lg text-primary">
-                            {article.icon}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <h3 className="font-medium text-text truncate">
-                              {article.title}
-                            </h3>
-                            <p className="text-sm text-text-light line-clamp-2 mt-1">
-                              {article.description}
-                            </p>
-                            <div className="flex items-center gap-2 mt-2">
-                              <span className="text-xs text-text-light">
-                                {article.readTime}
-                              </span>
-                              <span className="text-xs text-text-light">•</span>
-                              <span className="text-xs px-2 py-0.5 bg-primary-10 text-primary rounded-full">
-                                {article.category}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
 
-              {/* Categories & Articles */}
-              <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-                {/* Categories Sidebar */}
-                <div className="lg:col-span-1">
-                  <div className="sticky top-0">
-                    <h3 className="text-sm font-semibold text-text-light uppercase tracking-wider mb-2">
-                      Categories
-                    </h3>
-                    <div className="space-y-1">
-                      <button
-                        onClick={() => setSelectedCategory(null)}
-                        className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors ${
-                          !selectedCategory
-                            ? "bg-primary-10 text-primary font-medium"
-                            : "text-text hover:bg-background"
-                        }`}
-                      >
-                        All Topics
-                      </button>
-                      {CATEGORIES.map((category) => {
-                        const articleCount = ARTICLES.filter(
-                          (a) => a.category === category.id,
-                        ).length;
-                        if (articleCount === 0) return null;
-                        return (
-                          <button
-                            key={category.id}
-                            onClick={() => setSelectedCategory(category.id)}
-                            className={`w-full text-left px-3 py-2 rounded-lg text-sm transition-colors flex items-center justify-between ${
-                              selectedCategory === category.id
-                                ? "bg-primary-10 text-primary font-medium"
-                                : "text-text hover:bg-background"
-                            }`}
-                          >
-                            <span className="flex items-center gap-2">
-                              {category.icon}
-                              <span>{category.name}</span>
-                            </span>
-                            <span className="text-xs text-text-light">
-                              {articleCount}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+                {/* Article Body */}
+                <div className="px-6 py-6 prose prose-sm prose-invert max-w-none">
+                  {selectedArticle.content}
                 </div>
 
-                {/* Articles List */}
-                <div className="lg:col-span-3">
-                  {filteredArticles.length === 0 ? (
-                    <div className="text-center py-12">
-                      <BookOpen className="w-12 h-12 text-text-light mx-auto mb-4 opacity-30" />
-                      <h3 className="text-lg font-semibold text-text">
-                        No articles found
-                      </h3>
-                      <p className="text-text-light mt-1">
-                        Try adjusting your search or filter criteria
-                      </p>
-                      <button
-                        onClick={() => {
-                          setSearchQuery("");
-                          setSelectedCategory(null);
-                        }}
-                        className="mt-3 text-primary hover:underline"
-                      >
-                        Clear all filters
-                      </button>
+                {/* Article Footer */}
+                <div className="px-6 py-3 border-t border-border bg-white/5">
+                  <div className="flex items-center justify-between text-xs text-text-light/50">
+                    <span>Was this article helpful?</span>
+                    <div className="flex items-center gap-2">
+                      <button className="px-3 py-1 bg-white/5 hover:bg-white/10 rounded transition-colors">👍 Yes</button>
+                      <button className="px-3 py-1 bg-white/5 hover:bg-white/10 rounded transition-colors">👎 No</button>
                     </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {filteredArticles.map((article) => (
-                        <div
-                          key={article.id}
-                          className="bg-card border border-border rounded-lg p-4 hover:border-primary/30 hover:shadow-md transition-all cursor-pointer"
-                          onClick={() => handleArticleSelect(article)}
-                        >
-                          <div className="flex items-start gap-4">
-                            <div className="p-2 bg-primary-10 rounded-lg text-primary flex-shrink-0">
-                              {article.icon}
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-start justify-between gap-2">
-                                <h3 className="font-medium text-text">
-                                  {article.title}
-                                </h3>
-                                <span className="text-xs text-text-light flex-shrink-0">
-                                  {article.readTime}
-                                </span>
-                              </div>
-                              <p className="text-sm text-text-light mt-1">
-                                {article.description}
-                              </p>
-                              <div className="flex items-center gap-2 mt-2 flex-wrap">
-                                <span className="text-xs px-2 py-0.5 bg-primary-10 text-primary rounded-full">
-                                  {article.category}
-                                </span>
-                                {article.tags.slice(0, 2).map((tag) => (
-                                  <span
-                                    key={tag}
-                                    className="text-xs px-2 py-0.5 bg-background border border-border rounded-full text-text-light"
-                                  >
-                                    #{tag}
-                                  </span>
-                                ))}
-                                {article.tags.length > 2 && (
-                                  <span className="text-xs text-text-light">
-                                    +{article.tags.length - 2} more
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                            <ChevronRight className="w-4 h-4 text-text-light flex-shrink-0 mt-1" />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  </div>
                 </div>
               </div>
+            ) : (
+              <div className="bg-card border border-border rounded-xl p-12 text-center">
+                <BookOpen className="w-16 h-16 text-text-light/20 mx-auto mb-4" />
+                <h3 className="text-lg font-semibold text-text">Select an Article</h3>
+                <p className="text-text-light text-sm mt-2 max-w-md mx-auto">
+                  Choose an article from the sidebar to view its content. Browse by category or use the search to find what you need.
+                </p>
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  {categories.slice(0, 4).map(cat => (
+                    <button
+                      key={cat.id}
+                      onClick={() => setSelectedCategory(cat.id)}
+                      className="px-3 py-1.5 rounded-full text-xs bg-card border border-border text-text-light hover:bg-white/5 transition-colors flex items-center gap-1.5"
+                    >
+                      {cat.icon}
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ── Related Articles ────────────────────────────────────────────── */}
+
+        {selectedArticle && (
+          <div className="mt-8">
+            <h3 className="text-sm font-semibold text-text mb-3">Related Articles</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {knowledgeData
+                .filter(a => a.id !== selectedArticle.id && a.category === selectedArticle.category)
+                .slice(0, 3)
+                .map(article => (
+                  <button
+                    key={article.id}
+                    onClick={() => setSelectedArticle(article)}
+                    className="bg-card border border-border rounded-xl p-4 text-left hover:border-primary/30 transition-colors"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-text-light/50">{article.icon}</span>
+                      <span className="text-sm font-medium text-text">{article.title}</span>
+                    </div>
+                    <p className="text-xs text-text-light/50 mt-1">{article.category}</p>
+                  </button>
+                ))}
             </div>
           </div>
         )}
+
+        {/* ── Footer ──────────────────────────────────────────────────────── */}
+
+        <div className="mt-8 pt-6 border-t border-border text-center">
+          <p className="text-xs text-text-light/50">
+            MIVA Prestige Ent - Hydraulic Management System v1.0 • Need more help?{' '}
+            <a href="#" className="text-primary hover:underline">Contact Support</a>
+          </p>
+        </div>
       </div>
     </div>
   );

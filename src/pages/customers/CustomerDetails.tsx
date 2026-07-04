@@ -14,18 +14,18 @@ import {
   RefreshCw,
   ExternalLink,
 } from "lucide-react";
-import { ICustomer } from "../../core/types";
 import { Button } from "../../components/common";
 import { useModal } from "../../core/hooks/useModal";
 import { useNavigate } from "react-router-dom";
 import { DateFormatEnums, formatDate } from "../../core/utils/date-format";
 import CustomerService from "../../core/services/customer";
 import { toast } from "sonner";
+import { Customer } from "../../core/types";
 
 const CustomerDetail = () => {
   const { modalData, modalRef } = useModal();
   const navigate = useNavigate();
-  const [customer, setCustomer] = useState<ICustomer | null>(null);
+  const [customer, setCustomer] = useState<Customer | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   // Initialize customer from modal data
@@ -37,11 +37,11 @@ const CustomerDetail = () => {
 
   // Fetch fresh customer data
   const fetchCustomerData = async () => {
-    if (!customer?.uuid) return;
+    if (!customer?.id) return;
 
     try {
       setRefreshing(true);
-      const response = await CustomerService.getByUuid(customer.uuid);
+      const response = await CustomerService.getById(customer.id);
       
       if (response.success && response.results?.customer) {
         setCustomer(response.results.customer);
@@ -69,7 +69,7 @@ const CustomerDetail = () => {
 
   const handleViewInvoices = () => {
     modalRef?.close();
-    navigate(`/invoices?customer=${customer.uuid}`);
+    navigate(`/invoices?customer=${customer.id}`);
   };
 
   const handleCreateInvoice = () => {
@@ -243,11 +243,11 @@ const CustomerDetail = () => {
             <div className="space-y-2">
               {customer.recent_invoices.map((invoice) => (
                 <div
-                  key={invoice.uuid}
+                  key={invoice.id}
                   className="flex justify-between items-center p-3 bg-card border border-border rounded-lg hover:bg-background transition-colors cursor-pointer"
                   onClick={() => {
                     modalRef?.close();
-                    navigate(`/invoices/${invoice.uuid}`);
+                    navigate(`/invoices/${invoice.id}`);
                   }}
                 >
                   <div>

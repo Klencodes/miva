@@ -252,13 +252,14 @@ const CreateAdmin: React.FC = () => {
           <div className="mb-4">
             <Input
               type="tel"
-              label="Phone Number (Optional)"
+              label="Phone Number"
               placeholder="+1234567890"
               value={form.phone}
               onChange={handleChange("phone")}
               error={errors.phone}
               prefixIcon={<Phone size={16} />}
               name="phone"
+              required
             />
           </div>
 

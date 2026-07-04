@@ -1,10 +1,11 @@
-import { useState, useRef, useEffect } from 'react';
+// Invoicing.tsx
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { Plus } from 'lucide-react';
 import { Button, DataTable } from '../../components/common';
 import { ColumnDef } from '../../components/common/Datatable';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Invoice } from '../../core/types';
+import { Invoice, Branch } from '../../core/types';
 import InvoiceService from "../../core/services/invoice";
 import { eventService } from '../../core/services/events';
 import { usePageTitle } from '../../core/hooks/usePageTitle';
@@ -18,7 +19,7 @@ const Invoicing = () => {
   const navigate = useNavigate();
   usePageTitle("Invoices");
   const { openModal } = useModal();
-  const { entity } = useStore();
+  const { entity, branch } = useStore();
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -31,16 +32,25 @@ const Invoicing = () => {
   const [refreshKey, setRefreshKey] = useState(0);
   const LIMIT = 10;
 
-  // ── Refs to always have latest values without re-creating fetch ────────────
+  // ── Refs ─────────────────────────────────────────────────────────────────
   const searchRef = useRef(searchQuery);
   const filterStatusRef = useRef(filterStatus);
   const filterPaymentRef = useRef(filterPayment);
   const pageRef = useRef(page);
+  const storeBranchRef = useRef(branch); 
 
+  useEffect(() => { storeBranchRef.current = branch; }, [branch]);
   useEffect(() => { searchRef.current = searchQuery; }, [searchQuery]);
   useEffect(() => { filterStatusRef.current = filterStatus; }, [filterStatus]);
   useEffect(() => { filterPaymentRef.current = filterPayment; }, [filterPayment]);
   useEffect(() => { pageRef.current = page; }, [page]);
+
+  // ── Get branches from entity ──────────────────────────────────────────────
+  const branches = useMemo(() => {
+    if (!entity?.branches) return [];
+    return entity.branches;
+  }, [entity]);
+
 
   // ── Helper functions ──────────────────────────────────────────────────────
   const getPaymentMethod = (invoice: Invoice): string => {
@@ -90,7 +100,7 @@ const Invoicing = () => {
     return icons[method] || '💰';
   };
 
-  // ── Fetch (stable, never recreated) ───────────────────────────────────────
+  // ── Fetch ─────────────────────────────────────────────────────────────────
   const fetchInvoices = useRef(async () => {
     try {
       setLoading(true);
@@ -111,6 +121,10 @@ const Invoicing = () => {
         params.payment_status = filterPaymentRef.current;
       }
 
+      if (storeBranchRef.current) {
+        params.branch_id = storeBranchRef.current.id;
+      }
+
       const response = await InvoiceService.getInvoices(params);
 
       if (response.success) {
@@ -127,11 +141,11 @@ const Invoicing = () => {
     }
   }).current;
 
-  // ── Trigger fetch when page / search / filter / refreshKey change ──────────
+  // ── Trigger fetch ──────────────────────────────────────────────────────────
   useEffect(() => {
     fetchInvoices();
     //eslint-disable-next-line
-  }, [page, searchQuery, filterStatus, filterPayment, refreshKey]);
+  }, [page, searchQuery, filterStatus, filterPayment, refreshKey, branch]);
 
   // ── Listen for refresh events ──────────────────────────────────────────────
   useEffect(() => {
@@ -148,7 +162,6 @@ const Invoicing = () => {
   };
 
   const handleFilter = (filter: string) => {
-    // Determine if filter is for status or payment
     const statusValues = ['all', 'invoiced', 'quoted', 'draft', 'cancelled', 'paid', 'partially', 'overdue'];
     const paymentValues = ['all', 'Paid', 'Partial', 'Unpaid'];
 
@@ -220,15 +233,15 @@ const Invoicing = () => {
   };
 
   const onViewInvoice = (invoice: Invoice) => {
-    navigate(`/invoices/${invoice.uuid}`, { state: { invoice } });
+    navigate(`/invoices/${invoice.id}`, { state: { invoice } });
   };
 
   const onPrintInvoice = (invoice: Invoice) => {
-    navigate(`/invoices/${invoice.uuid}`, { state: { invoice, print: true } });
+    navigate(`/invoices/${invoice.id}`, { state: { invoice, print: true } });
   };
 
   const onEditInvoice = (invoice: Invoice) => {
-    navigate(`/invoices/edit/${invoice.uuid}`, {
+    navigate(`/invoices/edit/${invoice.id}`, {
       state: {
         invoice: {
           ...invoice,
@@ -246,6 +259,7 @@ const Invoicing = () => {
 
     try {
       const copyData = {
+        branch_id: invoice.branch_id || (branch?.id || ''),
         customer: {
           name: invoice.customer.name,
           email: invoice.customer.email || "",
@@ -268,7 +282,7 @@ const Invoicing = () => {
         date: new Date().toISOString(),
         discount_type: invoice.discount_type || "percentage",
         discount_rate: invoice.discount_rate || 0,
-        vat_rate: invoice.vat_rate || 12.5,
+        vat: invoice.vat || 0,
         notes: `Duplicate of ${invoice.number}${invoice.notes ? ` - ${invoice.notes}` : ""}`,
         terms: invoice.terms || "Due on Receipt",
         currency: invoice.currency || "GHC",
@@ -283,7 +297,7 @@ const Invoicing = () => {
         toast.success("Success", {
           description: `Invoice ${invoice.number} duplicated successfully`,
         });
-        navigate(`/invoices/${response.results.invoice.uuid}`);
+        navigate(`/invoices/${response.results.invoice.id}`);
       }
     } catch (error: any) {
       console.error("Error duplicating invoice:", error);
@@ -296,18 +310,13 @@ const Invoicing = () => {
   const onMarkAsPaid = async (invoiceId: string) => {
     try {
       const response = await InvoiceService.markAsPaid(invoiceId);
-
       if (response.success) {
-        toast.success('Success', {
-          description: 'Invoice marked as paid successfully'
-        });
+        toast.success('Success', { description: 'Invoice marked as paid successfully' });
         fetchInvoices();
       }
     } catch (error: any) {
       console.error('Error marking invoice as paid:', error);
-      toast.error('Error', {
-        description: error.message || 'Failed to mark invoice as paid'
-      });
+      toast.error('Error', { description: error.message || 'Failed to mark invoice as paid' });
     }
   };
 
@@ -321,22 +330,16 @@ const Invoicing = () => {
           variant: 'warning',
         },
       });
-
       if (result?.confirmed) {
         const response = await InvoiceService.cancel(invoiceId);
-
         if (response.success) {
-          toast.success('Success', {
-            description: 'Invoice cancelled successfully',
-          });
+          toast.success('Success', { description: 'Invoice cancelled successfully' });
           fetchInvoices();
         }
       }
     } catch (error: any) {
       console.error('Error cancelling invoice:', error);
-      toast.error('Error', {
-        description: error.message || 'Failed to cancel invoice',
-      });
+      toast.error('Error', { description: error.message || 'Failed to cancel invoice' });
     }
   };
 
@@ -345,27 +348,21 @@ const Invoicing = () => {
       const result = await openModal(ConfirmModal, {
         data: {
           title: 'Delete Invoice',
-          message: 'Are you sure you want to delete this invoice? This action cannot be undone.',
+          message: 'This action cannot be undone.',
           confirmText: 'Delete',
           variant: 'danger',
         },
       });
-
       if (result?.confirmed) {
         const response = await InvoiceService.delete(invoiceId);
-
         if (response.success) {
-          toast.success('Success', {
-            description: 'Invoice deleted successfully',
-          });
+          toast.success('Success', { description: 'Invoice deleted successfully' });
           fetchInvoices();
         }
       }
     } catch (error: any) {
       console.error('Error deleting invoice:', error);
-      toast.error('Error', {
-        description: error.message || 'Failed to delete invoice',
-      });
+      toast.error('Error', { description: error.message || 'Failed to delete invoice' });
     }
   };
 
@@ -378,13 +375,22 @@ const Invoicing = () => {
       value: (item: Invoice) => item.number,
       type: 'column',
       bold: true,
-      link: (item: Invoice) => `/invoices/${item.uuid}`,
+      link: (item: Invoice) => `/invoices/${item.id}`,
     },
     {
       header: 'CUSTOMER',
       sortable: true,
       sortField: 'customer',
       value: (item: Invoice) => item.customer?.name || "Walk-In",
+      type: 'column',
+    },
+    {
+      header: 'BRANCH',
+      value: (item: Invoice) => {
+        if (!item.branch_id) return '—';
+        const branch = branches.find((b: Branch) => b.id === item.branch_id);
+        return branch?.name || '—';
+      },
       type: 'column',
     },
     {
@@ -495,7 +501,7 @@ const Invoicing = () => {
       actions.push({
         title: 'Mark as Paid',
         icon: 'check',
-        handler: () => onMarkAsPaid(item.uuid || item.uuid),
+        handler: () => onMarkAsPaid(item.id || item.id),
         classes: 'text-emerald-600',
       });
     }
@@ -504,7 +510,7 @@ const Invoicing = () => {
       actions.push({
         title: 'Cancel Invoice',
         icon: 'delete',
-        handler: () => onCancelInvoice(item.uuid || item.uuid),
+        handler: () => onCancelInvoice(item.id || item.id),
         classes: 'text-danger',
       });
     }
@@ -513,7 +519,7 @@ const Invoicing = () => {
       actions.push({
         title: 'Delete',
         icon: 'delete',
-        handler: () => onDeleteInvoice(item.uuid || item.uuid),
+        handler: () => onDeleteInvoice(item.id || item.id),
         classes: 'text-danger',
       });
     }
@@ -523,7 +529,6 @@ const Invoicing = () => {
 
   // ── Filter / sort option lists ─────────────────────────────────────────────
   const filterOptions = [
-    // Status filters
     { value: 'all', label: 'All Statuses' },
     { value: 'invoiced', label: 'Invoiced' },
     { value: 'quoted', label: 'Quoted' },
@@ -532,7 +537,6 @@ const Invoicing = () => {
     { value: 'paid', label: 'Paid' },
     { value: 'partially', label: 'Partially Paid' },
     { value: 'overdue', label: 'Overdue' },
-    // Payment status filters
     { value: 'all', label: 'All Payments' },
     { value: 'Paid', label: 'Paid' },
     { value: 'Partial', label: 'Partial' },

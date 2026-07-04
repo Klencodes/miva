@@ -200,7 +200,7 @@ const Users = () => {
     })
     if (res?.confirmed) {
       try {
-        const response = await UserService.delete(user.uuid);
+        const response = await UserService.delete(user.id);
         if (response.success) {
           toast.success("Success", {
             description: "User deleted successfully",
@@ -217,7 +217,7 @@ const Users = () => {
 
   const handleToggleActive = async (userId: string) => {
     try {
-      const user = users.find(u => u.uuid === userId);
+      const user = users.find(u => u.id === userId);
       if (user) {
         const response = await UserService.toggleActive(userId, !user.is_active);
         if (response.success) {
@@ -242,7 +242,7 @@ const Users = () => {
       sortField: "name",
       value: (item: IUser) => {
         return [
-          <div className="flex items-center space-x-3" key={item.uuid}>
+          <div className="flex items-center space-x-3" key={item.id}>
             <div className="w-10 h-10 rounded-full bg-primary-100 flex items-center justify-center text-primary-700 font-semibold">
               {`${item.first_name?.charAt(0).toUpperCase()}${item.last_name?.charAt(0).toUpperCase()}`}
             </div>
@@ -264,7 +264,7 @@ const Users = () => {
       header: "PHONE",
       value: (item: IUser) => {
         return [
-          <div className="flex items-center gap-2" key={item.uuid}>
+          <div className="flex items-center gap-2" key={item.id}>
             <Phone className="w-4 h-4 text-text-light" />
             {item.phone || "—"}
           </div>
@@ -280,7 +280,7 @@ const Users = () => {
         return [
           <span
             className={`px-2 py-1 rounded-full text-xs font-medium ${getRoleColor(item.role)}`}
-            key={item.uuid}
+            key={item.id}
           >
             {getRoleLabel(item.role)}
           </span>
@@ -292,7 +292,7 @@ const Users = () => {
       header: "STATUS",
       value: (item: IUser) => {
         return [
-          <div className="flex items-center gap-2" key={item.uuid}>
+          <div className="flex items-center gap-2" key={item.id}>
             <span
               className={`px-2 py-1 rounded-full text-xs font-medium ${
                 item.is_active !== false
@@ -316,7 +316,7 @@ const Users = () => {
       header: "LAST LOGIN",
       value: (item: IUser) => {
         return [
-          <div className="text-sm text-text-light" key={item.uuid}>
+          <div className="text-sm text-text-light" key={item.id}>
             {item.last_login ? (
               new Date(item.last_login).toLocaleDateString()
             ) : (
@@ -348,7 +348,7 @@ const Users = () => {
     actions.push({
       title: item.is_active !== false ? "Deactivate" : "Activate",
       icon: "check",
-      handler: () => handleToggleActive(item.uuid || item.id),
+      handler: () => handleToggleActive(item.id),
       classes: item.is_active !== false ? "text-amber-600" : "text-emerald-600",
     });
 

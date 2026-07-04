@@ -1,3 +1,4 @@
+// CreateInvoice.tsx
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import {
@@ -73,8 +74,12 @@ const CreateInvoice = () => {
   const [showCustomerDropdown, setShowCustomerDropdown] = useState(false);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [isSearchingCustomers, setIsSearchingCustomers] = useState(false);
+  const { entity, branch } = useStore();
 
-  // 🔥 Debounced customer search
+  // Branch state
+  const [selectedBranch, setSelectedBranch] = useState<string>("");
+
+  // Debounced customer search
   const debouncedCustomerSearch = useDebounce(customerSearch, 500);
 
   // Item search state
@@ -111,20 +116,22 @@ const CreateInvoice = () => {
   );
   const [discountRate, setDiscountRate] = useState(0);
 
-  // Focus states for clearing default values
+  // Focus states
   const [isDiscountFocused, setIsDiscountFocused] = useState(false);
   const [isPaymentFocused, setIsPaymentFocused] = useState(false);
 
   const { isDark } = useTheme();
-  const { entity } = useStore();
   usePageTitle("Create Invoice");
-  // Abort controller for canceling requests
+
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  // Get tax rates from entity metadata with defaults
+  useEffect(() => {
+    setSelectedBranch(branch?.id || "");
+  }, [entity, branch]);
+
+  // Get tax rates from entity metadata
   const taxRates = useMemo(() => {
     const metadata = entity?.metadata || {};
-    // Check if metadata is a Map and convert if needed
     let metadataObj = metadata;
     if (metadata instanceof Map) {
       metadataObj = Object.fromEntries(metadata);
@@ -140,6 +147,23 @@ const CreateInvoice = () => {
       covid_levy_enabled: metadataObj.covid_levy_enabled ?? false,
     };
   }, [entity?.metadata]);
+
+ const branchOptions: SelectOption[] = useMemo(() => {
+  if (!entity) return [];
+  
+  // Ensure we have an array of branches
+  const branchList = Array.isArray(entity.branches) 
+    ? entity.branches 
+    : entity.branches 
+      ? [entity.branches] 
+      : [];
+  
+  return branchList.map((branch) => ({
+    value: branch.id,
+    label: branch.name,
+  }));
+  // eslint-disable-next-line
+}, [entity, branch]);
 
   // Load inventory items
   const fetchInventoryItem = useCallback(async () => {
@@ -160,88 +184,60 @@ const CreateInvoice = () => {
     } finally {
       setLoadingInventory(false);
     }
-    //eslint-disable-next-line
-  }, [entity?.uuid]);
+  }, []);
 
-  // 1. Initial load
   useEffect(() => {
     fetchInventoryItem();
   }, [fetchInventoryItem]);
 
-  // 3. Refresh on events
   useEffect(() => {
     const handleRefresh = () => {
       fetchInventoryItem();
     };
-
-    // Register event listeners
     eventService.onRefresh(handleRefresh);
-
-    // Cleanup
     return () => {
       eventService.offRefresh(handleRefresh);
     };
   }, [fetchInventoryItem]);
 
-  // 🔥 Fetch customers with debounced search
+  // Fetch customers
   const fetchCustomers = useCallback(async () => {
-    // Cancel previous request
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
     }
-
-    // Create new abort controller
     abortControllerRef.current = new AbortController();
 
     try {
       setIsSearchingCustomers(true);
-
-      // Build query params
       const params: any = {
         page: 1,
         limit: 10,
       };
-
       if (debouncedCustomerSearch) {
         params.search = debouncedCustomerSearch;
       }
-
-      // Some implementations accept a single options object; include signal there
       const response = await CustomerService.getCustomers({
         ...params,
         signal: abortControllerRef.current.signal,
       });
-
       if (response.success) {
         const customerData = response.results || [];
         setCustomers(customerData);
-      } else {
-        toast.error("Error", {
-          description: response.message || "Failed to load customers",
-        });
       }
     } catch (error: any) {
-      // Ignore aborted requests
       if (error.name === 'AbortError' || error.code === 'ERR_CANCELED') {
-        console.log('Request cancelled');
         return;
       }
-      
       console.error("Error fetching customers:", error);
-      toast.error("Error", {
-        description: error.message || "Failed to load customers",
-      });
     } finally {
       setIsSearchingCustomers(false);
     }
   }, [debouncedCustomerSearch]);
 
-  // 🔥 Fetch customers when debounced search changes
   useEffect(() => {
     fetchCustomers();
   }, [fetchCustomers]);
 
-  // 🔥 Cleanup abort controller on unmount
   useEffect(() => {
     return () => {
       if (abortControllerRef.current) {
@@ -255,35 +251,21 @@ const CreateInvoice = () => {
     if (!isEditing && !invoiceNumber) {
       setInvoiceNumber(generateCode(entity?.metadata?.invoice_prefix));
     }
-    //eslint-disable-next-line
-  }, [isEditing, generateCode, invoiceNumber]);
+  }, [isEditing, invoiceNumber, entity]);
 
-  // Auto-set due date based on terms
+  // Auto-set due date
   useEffect(() => {
     if (!isEditing && invoiceDate) {
       const date = new Date(invoiceDate);
-      let daysToAdd = 30; // Default Net 30
-
+      let daysToAdd = 30;
       switch (terms) {
-        case "Due on Receipt":
-          daysToAdd = 0;
-          break;
-        case "Net 15":
-          daysToAdd = 15;
-          break;
-        case "Net 30":
-          daysToAdd = 30;
-          break;
-        case "Net 45":
-          daysToAdd = 45;
-          break;
-        case "Net 60":
-          daysToAdd = 60;
-          break;
-        default:
-          daysToAdd = 30;
+        case "Due on Receipt": daysToAdd = 0; break;
+        case "Net 15": daysToAdd = 15; break;
+        case "Net 30": daysToAdd = 30; break;
+        case "Net 45": daysToAdd = 45; break;
+        case "Net 60": daysToAdd = 60; break;
+        default: daysToAdd = 30;
       }
-
       date.setDate(date.getDate() + daysToAdd);
       setDueDate(date.toISOString().split("T")[0]);
     }
@@ -293,96 +275,66 @@ const CreateInvoice = () => {
   useEffect(() => {
     const loadInvoice = async () => {
       const stateInvoice = location.state?.invoice;
-
       if (stateInvoice) {
         setIsEditing(true);
-        setInvoiceUuid(stateInvoice.uuid || stateInvoice.id);
+        setInvoiceUuid(stateInvoice.id || stateInvoice.id);
         setInvoiceNumber(stateInvoice.number);
-        setInvoiceDate(
-          stateInvoice.date?.split("T")[0] ||
-            new Date().toISOString().split("T")[0],
-        );
+        setInvoiceDate(stateInvoice.date?.split("T")[0] || new Date().toISOString().split("T")[0]);
         setDueDate(stateInvoice.due_date?.split("T")[0] || "");
         setNotes(stateInvoice.notes || "");
         setTerms(stateInvoice.terms || "Net 30");
+        setSelectedBranch(stateInvoice.branch_id || (branch?.id || ""));
 
-        // Set customer
-        const customer = customers.find(
-          (c) => c.name === stateInvoice.customer?.name,
-        );
+        const customer = customers.find((c) => c.name === stateInvoice.customer?.name);
         if (customer) {
           setSelectedCustomer(customer.id);
           setCustomerSearch(customer.name);
         }
-
-        // Set items
         if (Array.isArray(stateInvoice.items)) {
-          setItems(
-            stateInvoice.items.map((item: any) => ({
-              ...item,
-              part_number: item.part_number || "",
-              total: item.price * item.quantity,
-              metadata: item.metadata || {},
-            })),
-          );
+          setItems(stateInvoice.items.map((item: any) => ({
+            ...item,
+            part_number: item.part_number || "",
+            total: item.price * item.quantity,
+            metadata: item.metadata || {},
+          })));
         }
-
-        // Set payment info
         setPaymentMethod(stateInvoice.paymentMethod || "Cash");
         setPaymentAmount(stateInvoice.amount_paid || 0);
-
-        // Set discount and tax
         setDiscountType(stateInvoice.discount_type || "percentage");
         setDiscountRate(stateInvoice.discount_rate || 0);
-
         return;
       }
 
-      // Fetch by UUID if editing
       if (id) {
         try {
           setLoading(true);
           const response = await InvoiceService.getByUuid(id);
-
           if (response.success && response.results?.invoice) {
             const invoice = response.results.invoice;
             setIsEditing(true);
-            setInvoiceUuid(invoice.uuid);
+            setInvoiceUuid(invoice.id);
             setInvoiceNumber(invoice.number);
-            setInvoiceDate(
-              invoice.date?.split("T")[0] ||
-                new Date().toISOString().split("T")[0],
-            );
+            setInvoiceDate(invoice.date?.split("T")[0] || new Date().toISOString().split("T")[0]);
             setDueDate(invoice.due_date?.split("T")[0] || "");
             setNotes(invoice.notes || "");
             setTerms(invoice.terms || "Net 30");
+            setSelectedBranch(invoice.branch_id || (branch?.id || ""));
 
-            // Set customer
-            const customer = customers.find(
-              (c) => c.name === invoice.customer?.name,
-            );
+            const customer = customers.find((c) => c.name === invoice.customer?.name);
             if (customer) {
               setSelectedCustomer(customer.id);
               setCustomerSearch(customer.name);
             }
-
-            // Set items
             if (Array.isArray(invoice.items)) {
-              setItems(
-                invoice.items.map((item: any) => ({
-                  ...item,
-                  part_number: item.part_number || "",
-                  total: item.price * item.quantity,
-                  metadata: item.metadata || {},
-                })),
-              );
+              setItems(invoice.items.map((item: any) => ({
+                ...item,
+                part_number: item.part_number || "",
+                total: item.price * item.quantity,
+                metadata: item.metadata || {},
+              })));
             }
-
-            // Set payment info
             setPaymentMethod(invoice.paymentMethod || "Cash");
             setPaymentAmount(invoice.amount_paid || 0);
-
-            // Set discount and tax
             setDiscountType(invoice.discount_type || "percentage");
             setDiscountRate(invoice.discount_rate || 0);
           }
@@ -394,11 +346,10 @@ const CreateInvoice = () => {
         }
       }
     };
-
     loadInvoice();
-  }, [id, location.state, customers]);
+  }, [id, location.state, customers, branch]);
 
-  // Calculations with conditional taxes
+  // Calculations
   const subtotal = useMemo(() => {
     return items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   }, [items]);
@@ -412,7 +363,6 @@ const CreateInvoice = () => {
 
   const netSubtotal = subtotal - discountTotal;
 
-  // Calculate each tax only if enabled
   const vat = useMemo(() => {
     if (taxRates.vat_enabled && taxRates.vat > 0) {
       return netSubtotal * (taxRates.vat / 100);
@@ -445,7 +395,7 @@ const CreateInvoice = () => {
   const remainingBalance = total - paymentAmount;
   const balanceLabel = remainingBalance < 0 ? "Change" : "Owing";
 
-  // Payment method options
+  // Options
   const paymentMethodOptions: SelectOption[] = [
     { value: "Cash", label: "Cash" },
     { value: "MoMo", label: "Mobile Money" },
@@ -466,7 +416,6 @@ const CreateInvoice = () => {
     { value: "Net 60", label: "Net 60" },
   ];
 
-  // Customer filtering (client-side filtering for immediate feedback)
   const filteredCustomers = useMemo(() => {
     if (!customerSearch) return customers;
     const search = customerSearch.toLowerCase();
@@ -482,7 +431,6 @@ const CreateInvoice = () => {
     return customers.find((c) => c.id === selectedCustomer);
   }, [customers, selectedCustomer]);
 
-  // Filter items based on search
   const filteredItems = useMemo(() => {
     if (!itemSearch) return inventoryItems;
     const search = itemSearch.toLowerCase();
@@ -494,18 +442,19 @@ const CreateInvoice = () => {
     );
   }, [inventoryItems, itemSearch]);
 
-  // Selected item data
   const selectedItemData = useMemo(() => {
-    return inventoryItems.find((i) => i.uuid === selectedItemId);
+    return inventoryItems.find((i) => i.id === selectedItemId);
   }, [inventoryItems, selectedItemId]);
 
   // Add item
   const addItem = () => {
     if (!selectedItemId) return;
-    const inventoryItem = inventoryItems.find((i) => i.uuid === selectedItemId);
+    const inventoryItem = inventoryItems.find((i) => i.id === selectedItemId);
     if (!inventoryItem) return;
-    if(inventoryItem?.quantity < itemQuantity){
-      toast.error("Insuficient stock", { description: `Not enough ${inventoryItem?.name} stock (${inventoryItem?.quantity} available, ${itemQuantity} requested)`})
+    if (inventoryItem?.quantity < itemQuantity) {
+      toast.error("Insufficient stock", {
+        description: `Not enough ${inventoryItem?.name} stock (${inventoryItem?.quantity} available, ${itemQuantity} requested)`
+      });
       return;
     }
 
@@ -526,7 +475,7 @@ const CreateInvoice = () => {
       setItems((prev) => [
         ...prev,
         {
-          id: inventoryItem.uuid,
+          id: inventoryItem.id,
           name: inventoryItem.name,
           part_number: inventoryItem.part_number || "",
           type: inventoryItem.type || "other",
@@ -545,12 +494,10 @@ const CreateInvoice = () => {
     setItemQuantity(1);
   };
 
-  // Remove item
   const removeItem = (itemId: string) => {
     setItems((prev) => prev.filter((i) => i.id !== itemId));
   };
 
-  // Update item quantity
   const updateItemQuantity = (itemId: string, newQuantity: number) => {
     if (newQuantity < 1) return;
     setItems((prev) =>
@@ -571,11 +518,16 @@ const CreateInvoice = () => {
       return;
     }
 
+    if (!selectedBranch) {
+      toast.error("Validation Error", {
+        description: "Please select a branch",
+      });
+      return;
+    }
+
     setLoading(true);
     try {
       const customer = customers.find((c) => c.id === selectedCustomer);
-
-      // Prepare payments
       const payments: InvoicePayment[] = [];
       if (paymentAmount > 0) {
         payments.push({
@@ -587,6 +539,7 @@ const CreateInvoice = () => {
       }
 
       const invoiceData = {
+        branch_id: selectedBranch,
         number: isEditing ? invoiceNumber : generateCode(entity?.metadata?.invoice_prefix),
         date: invoiceDate,
         due_date: dueDate || undefined,
@@ -610,24 +563,16 @@ const CreateInvoice = () => {
         })),
         discount_type: discountType,
         discount_rate: discountRate,
-        vat_rate: taxRates.vat_enabled ? taxRates.vat : 0,
+        vat: taxRates.vat_enabled ? taxRates.vat : 0,
         nhil: taxRates.nhil_enabled ? taxRates.nhil : 0,
         getfund: taxRates.getfund_enabled ? taxRates.getfund : 0,
-        covid_levy: taxRates.covid_levy_enabled
-          ? taxRates.covid_levy
-          : 0,
+        covid_levy: taxRates.covid_levy_enabled ? taxRates.covid_levy : 0,
         notes: notes || undefined,
         terms: terms || "Due on Receipt",
         currency: entity?.currency || "GHC",
         status: status,
         payments: payments,
         amount_paid: paymentAmount || 0,
-        taxes_enabled: {
-          vat: taxRates.vat_enabled,
-          nhil: taxRates.nhil_enabled,
-          getfund: taxRates.getfund_enabled,
-          covid_levy: taxRates.covid_levy_enabled,
-        },
       };
 
       let response;
@@ -645,16 +590,14 @@ const CreateInvoice = () => {
               ? `Draft invoice ${invoice.number} saved!`
               : `Invoice ${invoice?.number} ${isEditing ? "updated" : "created"} successfully!`,
         });
-
-        navigate(`/invoices/${invoice.uuid}`, {
+        navigate(`/invoices/${invoice.id}`, {
           state: { invoice, success: true },
         });
       }
     } catch (error: any) {
       console.error("Error saving invoice:", error);
       toast.error("Error", {
-        description:
-          error.message || "Failed to save invoice. Please try again.",
+        description: error.message || "Failed to save invoice. Please try again.",
       });
     } finally {
       setLoading(false);
@@ -695,8 +638,8 @@ const CreateInvoice = () => {
         {/* Main Form */}
         <div className="bg-card shadow-sm border border-border overflow-hidden">
           <div className="p-6 space-y-6">
-            {/* Customer & Invoice Details */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Customer, Branch & Invoice Details */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               {/* Customer Selection */}
               <div className="bg-background p-4 border border-border">
                 <h4 className="font-semibold text-text mb-3 flex items-center gap-2">
@@ -735,9 +678,7 @@ const CreateInvoice = () => {
                                 setShowCustomerDropdown(false);
                               }}
                             >
-                              <div className="font-medium text-text">
-                                {c.name}
-                              </div>
+                              <div className="font-medium text-text">{c.name}</div>
                               {c.email && (
                                 <div className="text-xs text-text-light flex items-center gap-1">
                                   <Mail className="w-3 h-3" />
@@ -767,9 +708,7 @@ const CreateInvoice = () => {
                         <Check className="w-5 h-5 text-emerald-600" />
                       </div>
                       <div className="flex-1">
-                        <div className="font-medium text-text">
-                          {selectedCustomerData.name}
-                        </div>
+                        <div className="font-medium text-text">{selectedCustomerData.name}</div>
                         {selectedCustomerData.email && (
                           <div className="text-sm text-text-light flex items-center gap-1">
                             <Mail className="w-3 h-3" />
@@ -780,12 +719,6 @@ const CreateInvoice = () => {
                           <div className="text-sm text-text-light flex items-center gap-1">
                             <Phone className="w-3 h-3" />
                             {selectedCustomerData.phone}
-                          </div>
-                        )}
-                        {selectedCustomerData.address && (
-                          <div className="text-sm text-text-light flex items-center gap-1">
-                            <MapPin className="w-3 h-3" />
-                            {selectedCustomerData.address}
                           </div>
                         )}
                       </div>
@@ -801,6 +734,25 @@ const CreateInvoice = () => {
                     </div>
                   )}
                 </div>
+              </div>
+
+              {/* Branch Selection */}
+              <div className="bg-background p-4 border border-border">
+
+                {entity && entity?.branches.length > 0 ? (
+                  <Input
+                    type="select"
+                    label="Select Branch"
+                    labelType="default"
+                    value={selectedBranch}
+                    onChange={(value: string) => setSelectedBranch(value)}
+                    selectOptions={branchOptions}
+                    prefixIcon={<MapPin size={14} />}
+                    required
+                  />
+                ) : (
+                  <p className="text-sm text-text-light">No branches available</p>
+                )}
               </div>
 
               {/* Invoice Details */}
@@ -849,7 +801,6 @@ const CreateInvoice = () => {
                     onChange={(value: string) => {
                       setItemSearch(value);
                       setShowItemDropdown(true);
-                      // Clear selected item if search changes
                       if (selectedItemId && value !== selectedItemData?.name) {
                         setSelectedItemId("");
                       }
@@ -867,10 +818,10 @@ const CreateInvoice = () => {
                       ) : filteredItems.length > 0 ? (
                         filteredItems.map((item) => (
                           <div
-                            key={item.uuid}
+                            key={item.id}
                             className={`${isDark ? "hover:bg-slate-800" : "hover:bg-slate-50"} p-3 cursor-pointer border-b border-border last:border-0 transition-colors`}
                             onClick={() => {
-                              setSelectedItemId(item.uuid);
+                              setSelectedItemId(item.id);
                               setItemSearch(
                                 item.part_number
                                   ? `${item.name} (${item.part_number})`
@@ -879,13 +830,9 @@ const CreateInvoice = () => {
                               setShowItemDropdown(false);
                             }}
                           >
-                            <div className="font-medium text-text">
-                              {item.name}
-                            </div>
+                            <div className="font-medium text-text">{item.name}</div>
                             <div className="flex items-center gap-2 text-xs text-text-light">
-                              {item.part_number && (
-                                <span>Part #: {item.part_number}</span>
-                              )}
+                              {item.part_number && <span>Part #: {item.part_number}</span>}
                               <span>Type: {item.type}</span>
                               <span>{item.quantity} available</span>
                               <span className="font-medium text-emerald-600">
@@ -895,18 +842,14 @@ const CreateInvoice = () => {
                           </div>
                         ))
                       ) : (
-                        <div className="p-3 text-sm text-text-light">
-                          No items found
-                        </div>
+                        <div className="p-3 text-sm text-text-light">No items found</div>
                       )}
                     </div>
                   )}
                   {selectedItemData && !showItemDropdown && (
                     <div className="mt-1 p-2 bg-primary-5 border border-primary-20 rounded-lg flex items-center justify-between">
                       <div>
-                        <span className="font-medium text-text">
-                          {selectedItemData.name}
-                        </span>
+                        <span className="font-medium text-text">{selectedItemData.name}</span>
                         {selectedItemData.part_number && (
                           <span className="text-xs text-text-light ml-2">
                             #{selectedItemData.part_number}
@@ -934,17 +877,12 @@ const CreateInvoice = () => {
                     label="Qty"
                     labelType="floating"
                     value={itemQuantity}
-                    onChange={(value: number) =>
-                      setItemQuantity(Math.max(1, value || 1))
-                    }
+                    onChange={(value: number) => setItemQuantity(Math.max(1, value || 1))}
                     min={1}
                     step={1}
                   />
                 </div>
-                <Button
-                  onClick={addItem}
-                  disabled={!selectedItemId || LoadingInventory}
-                >
+                <Button onClick={addItem} disabled={!selectedItemId || LoadingInventory}>
                   <Plus className="w-4 h-4" />
                   Add
                 </Button>
@@ -955,72 +893,39 @@ const CreateInvoice = () => {
                 <table className="w-full">
                   <thead className="bg-background border-b border-border">
                     <tr>
-                      <th className="px-4 py-3 text-left text-sm font-medium text-text-light">
-                        Item
-                      </th>
-                      <th className="px-4 py-3 text-left text-sm font-medium text-text-light">
-                        Part #
-                      </th>
-                      <th className="px-4 py-3 text-left text-sm font-medium text-text-light">
-                        Type
-                      </th>
-                      <th className="px-4 py-3 text-right text-sm font-medium text-text-light">
-                        Qty
-                      </th>
-                      <th className="px-4 py-3 text-right text-sm font-medium text-text-light">
-                        Price
-                      </th>
-                      <th className="px-4 py-3 text-right text-sm font-medium text-text-light">
-                        Total
-                      </th>
-                      <th className="px-4 py-3 text-center text-sm font-medium text-text-light">
-                        Action
-                      </th>
+                      <th className="px-4 py-3 text-left text-sm font-medium text-text-light">Item</th>
+                      <th className="px-4 py-3 text-left text-sm font-medium text-text-light">Part #</th>
+                      <th className="px-4 py-3 text-left text-sm font-medium text-text-light">Type</th>
+                      <th className="px-4 py-3 text-right text-sm font-medium text-text-light">Qty</th>
+                      <th className="px-4 py-3 text-right text-sm font-medium text-text-light">Price</th>
+                      <th className="px-4 py-3 text-right text-sm font-medium text-text-light">Total</th>
+                      <th className="px-4 py-3 text-center text-sm font-medium text-text-light">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {items.length === 0 ? (
                       <tr>
-                        <td
-                          colSpan={7}
-                          className="px-4 py-8 text-center text-text-light"
-                        >
+                        <td colSpan={7} className="px-4 py-8 text-center text-text-light">
                           No items added yet
                         </td>
                       </tr>
                     ) : (
                       items.map((item) => (
-                        <tr
-                          key={item.id}
-                          className="hover:bg-background transition-colors"
-                        >
+                        <tr key={item.id} className="hover:bg-background transition-colors">
                           <td className="px-4 py-3 text-text">{item.name}</td>
-                          <td className="px-4 py-3 text-text-light text-sm">
-                            {item.part_number || "—"}
-                          </td>
-                          <td className="px-4 py-3 text-text-light text-sm">
-                            {item.type}
-                          </td>
+                          <td className="px-4 py-3 text-text-light text-sm">{item.part_number || "—"}</td>
+                          <td className="px-4 py-3 text-text-light text-sm">{item.type}</td>
                           <td className="px-4 py-3">
                             <input
                               type="number"
                               value={item.quantity}
-                              onChange={(e) =>
-                                updateItemQuantity(
-                                  item.id,
-                                  parseInt(e.target.value) || 1,
-                                )
-                              }
+                              onChange={(e) => updateItemQuantity(item.id, parseInt(e.target.value) || 1)}
                               className="w-16 p-1.5 border border-border text-right rounded focus:ring-2 focus:ring-primary transition-all"
                               min="1"
                             />
                           </td>
-                          <td className="px-4 py-3 text-right text-text-light">
-                            GHS {item.price.toFixed(2)}
-                          </td>
-                          <td className="px-4 py-3 text-right font-medium text-text">
-                            GHS {item.total.toFixed(2)}
-                          </td>
+                          <td className="px-4 py-3 text-right text-text-light">GHS {item.price.toFixed(2)}</td>
+                          <td className="px-4 py-3 text-right font-medium text-text">GHS {item.total.toFixed(2)}</td>
                           <td className="px-4 py-3 text-center">
                             <button
                               onClick={() => removeItem(item.id)}
@@ -1039,7 +944,7 @@ const CreateInvoice = () => {
 
             {/* Discount & Tax */}
             <div className="bg-background p-4 border border-border">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <Input
                     type="select"
@@ -1053,22 +958,11 @@ const CreateInvoice = () => {
                 <div>
                   <Input
                     type="number"
-                    label={
-                      discountType === "percentage"
-                        ? "Discount %"
-                        : "Discount Amount (GHS)"
-                    }
+                    label={discountType === "percentage" ? "Discount %" : "Discount Amount (GHS)"}
                     labelType="default"
-                    value={
-                      isDiscountFocused && discountRate === 0
-                        ? ""
-                        : discountRate
-                    }
+                    value={isDiscountFocused && discountRate === 0 ? "" : discountRate}
                     onChange={(value: number) => {
-                      const numValue =
-                        value === null || value === undefined
-                          ? 0
-                          : Number(value);
+                      const numValue = value === null || value === undefined ? 0 : Number(value);
                       setDiscountRate(Math.max(0, numValue));
                     }}
                     onFocus={() => setIsDiscountFocused(true)}
@@ -1091,51 +985,36 @@ const CreateInvoice = () => {
                 {discountTotal > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-text-light">Discount:</span>
-                    <span className="text-red-600">
-                      -GHS {discountTotal.toFixed(2)}
-                    </span>
+                    <span className="text-red-600">-GHS {discountTotal.toFixed(2)}</span>
                   </div>
                 )}
                 {taxRates.vat_enabled && taxRates.vat > 0 && (
                   <div className="flex justify-between text-sm">
-                    <span className="text-text-light">
-                      {`VAT (${taxRates.vat}%)`}
-                    </span>
+                    <span className="text-text-light">{`VAT (${taxRates.vat}%)`}</span>
                     <span className="text-text">GHS {vat.toFixed(2)}</span>
                   </div>
-                )} 
+                )}
                 {taxRates.nhil_enabled && taxRates.nhil > 0 && (
                   <div className="flex justify-between text-sm">
-                    <span className="text-text-light">
-                      {`NHIL (${taxRates.nhil}%)`}
-                    </span>
+                    <span className="text-text-light">{`NHIL (${taxRates.nhil}%)`}</span>
                     <span className="text-text">GHS {nhil.toFixed(2)}</span>
                   </div>
                 )}
                 {taxRates.getfund_enabled && taxRates.getfund > 0 && (
                   <div className="flex justify-between text-sm">
-                    <span className="text-text-light">
-                      {`GETFund (${taxRates.getfund}%):`}
-                    </span>
+                    <span className="text-text-light">{`GETFund (${taxRates.getfund}%):`}</span>
                     <span className="text-text">GHS {getfund.toFixed(2)}</span>
                   </div>
                 )}
-                {taxRates.covid_levy_enabled &&
-                  taxRates.covid_levy > 0 && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-text-light">
-                        {`COVID-19 Levy (${taxRates.covid_levy}%):`}
-                      </span>
-                      <span className="text-text">
-                        GHS {covidLevy.toFixed(2)}
-                      </span>
-                    </div>
-                  )}
+                {taxRates.covid_levy_enabled && taxRates.covid_levy > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-text-light">{`COVID-19 Levy (${taxRates.covid_levy}%):`}</span>
+                    <span className="text-text">GHS {covidLevy.toFixed(2)}</span>
+                  </div>
+                )}
                 <div className="border-t border-border pt-2 flex justify-between font-bold">
                   <span className="text-text">Total:</span>
-                  <span className="text-emerald-600 text-lg">
-                    GHS {total.toFixed(2)}
-                  </span>
+                  <span className="text-emerald-600 text-lg">GHS {total.toFixed(2)}</span>
                 </div>
               </div>
             </div>
@@ -1174,16 +1053,9 @@ const CreateInvoice = () => {
                         type="number"
                         label="Amount Paid (GHS)"
                         labelType="default"
-                        value={
-                          isPaymentFocused && paymentAmount === 0
-                            ? ""
-                            : paymentAmount
-                        }
+                        value={isPaymentFocused && paymentAmount === 0 ? "" : paymentAmount}
                         onChange={(value: number) => {
-                          const numValue =
-                            value === null || value === undefined
-                              ? 0
-                              : Number(value);
+                          const numValue = value === null || value === undefined ? 0 : Number(value);
                           setPaymentAmount(Math.max(0, numValue));
                         }}
                         onFocus={() => setIsPaymentFocused(true)}
@@ -1193,7 +1065,6 @@ const CreateInvoice = () => {
                         step={0.01}
                       />
                     </div>
-
                     {paymentMethod === "Bank" && (
                       <div>
                         <Input
@@ -1207,35 +1078,28 @@ const CreateInvoice = () => {
                       </div>
                     )}
                     {(paymentMethod === "Bank" || paymentMethod === "MoMo") && (
-                        <div>
-                          <Input
-                            type="text"
-                            label="Transaction ID"
-                            labelType="default"
-                            placeholder="Transaction Id"
-                            value={paymentReference}
-                            onChange={(value: string) =>
-                              setPaymentReference(value)
-                            }
-                          />
-                        </div>
-                      )}
+                      <div>
+                        <Input
+                          type="text"
+                          label="Transaction ID"
+                          labelType="default"
+                          placeholder="Transaction Id"
+                          value={paymentReference}
+                          onChange={(value: string) => setPaymentReference(value)}
+                        />
+                      </div>
+                    )}
                   </div>
 
-                  {/* Credit Payment Details - Only shown when Credit is selected */}
                   {paymentMethod === "Credit" && (
                     <div className="bg-primary-5 p-4 border border-primary-20 rounded-lg">
                       <div className="flex items-center gap-2 text-primary mb-3">
                         <CreditCard className="w-4 h-4" />
-                        <span className="font-semibold">
-                          Credit Payment Details
-                        </span>
+                        <span className="font-semibold">Credit Payment Details</span>
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                          <label className="block text-sm font-medium text-text-light mb-1">
-                            Due Date
-                          </label>
+                          <label className="block text-sm font-medium text-text-light mb-1">Due Date</label>
                           <Input
                             type="date"
                             value={dueDate}
@@ -1244,9 +1108,7 @@ const CreateInvoice = () => {
                           />
                         </div>
                         <div>
-                          <label className="block text-sm font-medium text-text-light mb-1">
-                            Payment Terms
-                          </label>
+                          <label className="block text-sm font-medium text-text-light mb-1">Payment Terms</label>
                           <Input
                             type="select"
                             value={terms}
@@ -1258,12 +1120,8 @@ const CreateInvoice = () => {
                         <div className="md:col-span-2">
                           <div className="bg-background p-3 rounded-lg border border-border">
                             <div className="flex justify-between items-center">
-                              <span className="text-text-light">
-                                Total Amount Due:
-                              </span>
-                              <span className="text-lg font-bold text-primary">
-                                GHS {total.toFixed(2)}
-                              </span>
+                              <span className="text-text-light">Total Amount Due:</span>
+                              <span className="text-lg font-bold text-primary">GHS {total.toFixed(2)}</span>
                             </div>
                           </div>
                         </div>
@@ -1280,8 +1138,7 @@ const CreateInvoice = () => {
                   >
                     <p className="text-sm">
                       <span className="font-semibold">{balanceLabel}:</span>{" "}
-                      {entity?.currency || "GHC"}{" "}
-                      {Math.abs(remainingBalance).toFixed(2)}
+                      {entity?.currency || "GHC"} {Math.abs(remainingBalance).toFixed(2)}
                     </p>
                   </div>
                 </div>
@@ -1308,17 +1165,10 @@ const CreateInvoice = () => {
               Cancel
             </Button>
             <div className="flex gap-3 flex-wrap">
-              <Button
-                onClick={() => handleSubmit("draft")}
-                variant="ghost"
-                disabled={loading}
-              >
+              <Button onClick={() => handleSubmit("draft")} variant="ghost" disabled={loading}>
                 Save Draft
               </Button>
-              <Button
-                onClick={() => handleSubmit("invoiced")}
-                disabled={loading || items.length === 0}
-              >
+              <Button onClick={() => handleSubmit("invoiced")} disabled={loading || items.length === 0}>
                 {loading ? (
                   <div className="w-5 h-5 border-2 border-border border-t-transparent rounded-full animate-spin" />
                 ) : (
