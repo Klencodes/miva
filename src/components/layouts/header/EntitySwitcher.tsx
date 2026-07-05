@@ -309,7 +309,7 @@ const EntitySwitcher: React.FC<EntitySwitcherProps> = ({
             <ChevronDown size={14} />
           </span>
         </button>
-        <div className="border-b border-border mt-4"></div>
+        <div className=""></div>
       </div>
 
       {/* Modal */}
