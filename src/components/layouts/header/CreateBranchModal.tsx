@@ -113,8 +113,8 @@ const CreateBranchModal = () => {
     };
 
     fetchOrganisations();
-
-  }, [editingBranch, modalData?.entity_id, orgId, form.entity_id]);
+    //eslint-disable-next-line
+  }, []);
 
   const validate = useCallback(
     (data: BranchForm): Partial<BranchForm> => {
