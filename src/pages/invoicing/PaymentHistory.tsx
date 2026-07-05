@@ -56,9 +56,9 @@ const PaymentHistory: React.FC<PaymentHistoryProps> = ({
             {status.label}
           </div>
           {/* <div className="flex items-center gap-4 text-sm text-text-light flex-wrap">
-            <span>Paid: <span className="font-semibold text-emerald-600">GHS {totalPaid.toFixed(2)}</span></span>
+            <span>Paid: <span className="font-semibold text-emerald-600">{invoice.currency} {totalPaid.toFixed(2)}</span></span>
             <span>Balance: <span className={`font-semibold ${isFullyPaid ? 'text-emerald-600' : 'text-amber-600'}`}>
-              GHS {remainingBalance.toFixed(2)}
+              {invoice.currency} {remainingBalance.toFixed(2)}
             </span></span>
           </div> */}
         </div>

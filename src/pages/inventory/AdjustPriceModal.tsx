@@ -20,7 +20,8 @@ interface AdjustPriceError {
 const AdjustPriceModal: React.FC = () => {
   const { modalData, modalRef } = useModal();
   const item = modalData?.item as InventoryItem;
-  
+  const currency = modalData?.currency;
+
   const [form, setForm] = useState<AdjustPriceForm>({
     cost: item?.cost || 0,
     price: item?.price || 0,
@@ -83,19 +84,19 @@ const AdjustPriceModal: React.FC = () => {
             <div className="bg-primary-5 border border-primary-20 rounded-lg p-3">
               <div className="flex flex-col">
                 <span className="text-xs text-text-light">Current Cost</span>
-                <span className="font-bold text-text">GHS {item?.cost?.toFixed(2) || '0.00'}</span>
+                <span className="font-bold text-text">{currency} {item?.cost?.toFixed(2) || '0.00'}</span>
               </div>
             </div>
             <div className="bg-primary-5 border border-primary-20 rounded-lg p-3">
               <div className="flex flex-col">
                 <span className="text-xs text-text-light">Current Price</span>
-                <span className="font-bold text-text">GHS {item?.price?.toFixed(2) || '0.00'}</span>
+                <span className="font-bold text-text">{currency} {item?.price?.toFixed(2) || '0.00'}</span>
               </div>
             </div>
           </div>
 
           <Input
-            label="Cost (GHS)"
+            label={`Cost (${currency})`}
             type="number"
             placeholder="0.00"
             value={form.cost}
@@ -108,7 +109,7 @@ const AdjustPriceModal: React.FC = () => {
           />
 
           <Input
-            label="Price (GHS)"
+            label={`Price (${currency})`}
             type="number"
             placeholder="0.00"
             value={form.price}
@@ -125,7 +126,7 @@ const AdjustPriceModal: React.FC = () => {
               <div>
                 <span className="text-text-light">Profit Margin</span>
                 <p className={`font-bold ${profitMargin >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                  GHS {profitMargin.toFixed(2)}
+                  {currency} {profitMargin.toFixed(2)}
                 </p>
               </div>
               <div>

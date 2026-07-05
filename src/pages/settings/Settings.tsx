@@ -41,7 +41,7 @@ import invoiceServiceInstance from "../../core/services/invoice";
 import customerServiceInstance from "../../core/services/customer";
 import supplierServiceInstance from "../../core/services/supplier";
 import * as XLSX from 'xlsx';
-import { Entity, Branch } from "../../core/types";
+import { Branch } from "../../core/types";
 import entityService from "../../core/services/entity";
 
 interface CompanySettings {
@@ -343,22 +343,23 @@ const SettingsPage: React.FC = () => {
       if (entity.metadata) {
         const meta = entity.metadata;
         setTaxSettings({
-          vat: meta.vat || meta.vat_rate || 0,
-          nhil: meta.nhil || meta.nhil_rate || 0,
-          getfund: meta.getfund || meta.getfund_rate || 0,
-          covid_levy: meta.covid_levy || meta.covid_levy_rate || 0,
+          vat: meta.vat || 0,
+          nhil: meta.nhil || 0,
+          getfund: meta.getfund || 0,
+          covid_levy: meta.covid_levy || 0,
           vat_enabled: meta.vat_enabled !== false,
           nhil_enabled: meta.nhil_enabled !== false,
           getfund_enabled: meta.getfund_enabled !== false,
           covid_levy_enabled: meta.covid_levy_enabled !== false,
         });
         setInvoiceSettings({
-          prefix: meta.invoice_prefix || meta.prefix || "INV",
-          footer_text: meta.invoice_footer_text || meta.footer_text || "Thank you for your business!",
-          watermark: meta.invoice_watermark || meta.watermark || "PAID",
+          prefix: meta.invoice_prefix || "INV",
+          footer_text: meta.invoice_footer_text || "Thank you for your business!",
+          watermark: meta.invoice_watermark || "PAID",
         });
       }
     }
+    //eslint-disable-next-line
   }, [entity, headquartersBranch]);
 
   // Handle company settings change
@@ -395,13 +396,9 @@ const SettingsPage: React.FC = () => {
         metadata: {
           // Tax settings
           vat: taxSettings.vat || 0,
-          vat_rate: taxSettings.vat || 0,
           nhil: taxSettings.nhil || 0,
-          nhil_rate: taxSettings.nhil || 0,
           getfund: taxSettings.getfund || 0,
-          getfund_rate: taxSettings.getfund || 0,
           covid_levy: taxSettings.covid_levy || 0,
-          covid_levy_rate: taxSettings.covid_levy || 0,
           vat_enabled: taxSettings.vat_enabled,
           nhil_enabled: taxSettings.nhil_enabled,
           getfund_enabled: taxSettings.getfund_enabled,
@@ -409,11 +406,8 @@ const SettingsPage: React.FC = () => {
           
           // Invoice settings
           invoice_prefix: invoiceSettings.prefix || "INV",
-          prefix: invoiceSettings.prefix || "INV",
           invoice_footer_text: invoiceSettings.footer_text || "",
-          footer_text: invoiceSettings.footer_text || "",
           invoice_watermark: invoiceSettings.watermark || "",
-          watermark: invoiceSettings.watermark || "",
         },
       };
 

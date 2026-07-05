@@ -101,7 +101,7 @@ const SendInvoiceModal = () => {
           <div className="flex justify-between text-sm mt-1">
             <span className="text-text-light">Total Amount</span>
             <span className="font-medium text-text">
-              {invoice.currency || "GHS"} {invoice.total.toFixed(2)}
+              {invoice.currency} {invoice.total.toFixed(2)}
             </span>
           </div>
           <div className="flex justify-between text-sm mt-1">

@@ -113,7 +113,8 @@ const CreateBranchModal = () => {
     };
 
     fetchOrganisations();
-  }, [editingBranch, modalData?.entity_id]);
+
+  }, [editingBranch, modalData?.entity_id, orgId, form.entity_id]);
 
   const validate = useCallback(
     (data: BranchForm): Partial<BranchForm> => {

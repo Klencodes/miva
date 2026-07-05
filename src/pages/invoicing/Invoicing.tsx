@@ -285,7 +285,7 @@ const Invoicing = () => {
         vat: invoice.vat || 0,
         notes: `Duplicate of ${invoice.number}${invoice.notes ? ` - ${invoice.notes}` : ""}`,
         terms: invoice.terms || "Due on Receipt",
-        currency: invoice.currency || "GHC",
+        currency: invoice.currency || entity?.currency,
         status: "draft" as any,
         payments: [],
         amount_paid: 0,
@@ -405,7 +405,7 @@ const Invoicing = () => {
       header: 'TOTAL',
       sortable: true,
       sortField: 'total',
-      value: (item: Invoice) => `GHS ${item.total.toFixed(2)}`,
+      value: (item: Invoice) => `${entity?.currency} ${item.total.toFixed(2)}`,
       type: 'column',
       bold: true,
     },
@@ -430,8 +430,8 @@ const Invoicing = () => {
               />
             </div>
             <div className="flex justify-between text-xs mt-1">
-              <span className="text-emerald-600">GHS {item.amount_paid.toFixed(2)}</span>
-              <span className="text-text-light">GHS {item.total.toFixed(2)}</span>
+              <span className="text-emerald-600">{entity?.currency} {item.amount_paid.toFixed(2)}</span>
+              <span className="text-text-light">{entity?.currency} {item.total.toFixed(2)}</span>
             </div>
           </div>
         );

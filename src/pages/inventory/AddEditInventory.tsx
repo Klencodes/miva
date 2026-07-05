@@ -234,7 +234,7 @@ const AddEditInventory: React.FC = () => {
         cost: String(item.cost || 0),
         price: String(item.price || 0),
         supplier: item.supplier || "",
-        branch_id: item.branch_id || currentBranch?.id || currentEntity?.id || "",
+        branch_id: item.branch_id || currentBranch?.id || "",
         image: item.image || "",
         metadata: item.metadata || {},
       });
@@ -466,6 +466,7 @@ const AddEditInventory: React.FC = () => {
           };
 
           return {
+            branch_id: modalData?.branch_id || currentBranch?.id,
             name: getField('name', ''),
             part_number: getField('part_number', ''),
             type: (getField('type', 'other') || 'other').toLowerCase() as InvItemType,
@@ -500,6 +501,7 @@ const AddEditInventory: React.FC = () => {
     } else {
       reader.readAsArrayBuffer(file);
     }
+    //eslint-disable-next-line
   }, []);
 
   // ── Bulk Submit Handler ────────────────────────────────────────────────────
@@ -700,7 +702,7 @@ const AddEditInventory: React.FC = () => {
                             </span>
                           </td>
                           <td className="px-3 py-2 text-sm text-right text-text">{item.quantity}</td>
-                          <td className="px-3 py-2 text-sm text-right text-text">GHS {item.price.toFixed(2)}</td>
+                          <td className="px-3 py-2 text-sm text-right text-text">{currentEntity?.currency} {item.price.toFixed(2)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -806,7 +808,7 @@ const AddEditInventory: React.FC = () => {
 
                 <Input
                   type="number"
-                  label="Cost (GHS)"
+                  label={`Cost (${currentEntity?.currency})`}
                   placeholder="0.00"
                   required
                   value={form.cost}
@@ -818,7 +820,7 @@ const AddEditInventory: React.FC = () => {
 
                 <Input
                   type="number"
-                  label="Price (GHS)"
+                  label={`Price (${currentEntity?.currency})`}
                   placeholder="0.00"
                   required
                   value={form.price}

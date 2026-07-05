@@ -40,7 +40,7 @@ const PaymentModal = () => {
 
     if (amount > remainingBalance) {
       toast.error("Validation Error", {
-        description: `Payment amount cannot exceed the remaining balance of GHS ${remainingBalance.toFixed(2)}`,
+        description: `Payment amount cannot exceed the remaining balance of ${invoice.currency} ${remainingBalance.toFixed(2)}`,
       });
       return;
     }
@@ -114,13 +114,13 @@ const PaymentModal = () => {
               Total Invoice Amount
             </span>
             <span className="font-semibold text-text">
-              GHS {invoice?.total.toFixed(2)}
+              {invoice.currency} {invoice?.total.toFixed(2)}
             </span>
           </div>
           <div className="flex justify-between items-center mb-2">
             <span className="text-text-light text-sm">Amount Paid</span>
             <span className="font-semibold text-emerald-600">
-              GHS {(invoice?.amount_paid || 0).toFixed(2)}
+              {invoice.currency} {(invoice?.amount_paid || 0).toFixed(2)}
             </span>
           </div>
           <div className="flex justify-between items-center pt-2 border-t border-border">
@@ -128,7 +128,7 @@ const PaymentModal = () => {
               Remaining Balance
             </span>
             <span className="font-bold text-lg text-amber-600">
-              GHS {remainingBalance.toFixed(2)}
+              {invoice.currency} {remainingBalance.toFixed(2)}
             </span>
           </div>
         </div>
@@ -137,9 +137,9 @@ const PaymentModal = () => {
           {/* Amount */}
           <div>
             <Input
-              label="Payment Amount (GHS)"
+              label={`Payment Amount (${invoice.currency})`}
               labelType="default"
-              placeholder={`Enter amount (max GHS ${remainingBalance.toFixed(2)})`}
+              placeholder={`Enter amount (max ${invoice.currency} ${remainingBalance.toFixed(2)})`}
               value={amount}
               onChange={(value: number) => setAmount(Math.max(0, value || 0))}
               max={remainingBalance}
@@ -156,7 +156,7 @@ const PaymentModal = () => {
                 ) : (
                   <span className="text-amber-600 flex items-center gap-1">
                     <AlertCircle className="w-4 h-4" />
-                    Remaining after payment: GHS{" "}
+                    Remaining after payment: {invoice.currency}{" "}
                     {(remainingBalance - amount).toFixed(2)}
                   </span>
                 )}

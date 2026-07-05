@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import Footer from "./Footer";
-import Header from "./Header";
 import Sidebar from "./SideBar";
+import Header from "./header/Header";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface CommonLayoutProps {

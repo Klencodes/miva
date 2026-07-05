@@ -1,16 +1,16 @@
-import React, { useState, useEffect } from "react";
-import { X, DollarSign, Tag, Calendar, Building2, User } from "lucide-react";
+import React, { useState, useEffect, useMemo } from "react";
+import { X, DollarSign, Tag, Calendar, Building2, User, MapPin } from "lucide-react";
 import Input, { SelectOption } from "../../components/common/Input";
 import { Button } from "../../components/common";
 import { useModal } from "../../core/hooks/useModal";
 import { toast } from "sonner";
-import { ExpenseFormData, ExpenseCategory } from "../../core/types";
+import { ExpenseFormData, ExpenseCategory, Branch } from "../../core/types";
 
 const PAYMENT_METHODS: SelectOption[] = [
-  { value: "cash", label: "💵 Cash" },
-  { value: "bank", label: "🏦 Bank Transfer" },
-  { value: "mobile_money", label: "📱 Mobile Money" },
-  { value: "credit_card", label: "💳 Credit Card" },
+  { value: "cash", label: "Cash" },
+  { value: "bank", label: "Bank Transfer" },
+  { value: "mobile_money", label: "Mobile Money" },
+  { value: "credit_card", label: "Credit Card" },
 ];
 
 const STATUS_OPTIONS: SelectOption[] = [
@@ -20,13 +20,27 @@ const STATUS_OPTIONS: SelectOption[] = [
 
 const ExpenseModal = () => {
   const { modalData, modalRef } = useModal();
-  const { mode, expense, categories } = modalData || {
+  const { mode, expense, categories, entity, branch } = modalData || {
     mode: "create",
     expense: null,
     categories: [],
   };
+    // ── Branch options ──────────────────────────────────────────────────────────
+    const branchOptions: SelectOption[] = useMemo(() => {
+      if (!entity?.branches) return [];
+      const branches = Array.isArray(entity.branches) 
+        ? entity.branches 
+        : entity.branches ? [entity.branches] : [];
+      
+      return branches.map((branch: Branch) => ({
+        value: branch.id,
+        label: branch.is_headquarters ? `${branch.name} (HQ)` : branch.name,
+      }));
+    }, [entity?.branches]);
+
   const isEditing = mode === "edit";
   const [formData, setFormData] = useState<ExpenseFormData>({
+    branch_id: branch?.id || "",
     title: "",
     description: "",
     amount: "",
@@ -53,6 +67,7 @@ const ExpenseModal = () => {
   useEffect(() => {
     if (isEditing && expense) {
       setFormData({
+        branch_id: expense.branch_id || branch.id,
         title: expense.title,
         description: expense.description || "",
         amount: expense.amount?.toString(),
@@ -66,7 +81,7 @@ const ExpenseModal = () => {
         receipt: null,
       });
     }
-  }, [isEditing, expense]);
+  }, [isEditing, expense, branch]);
 
   const handleChange = (field: keyof ExpenseFormData, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -225,6 +240,7 @@ const ExpenseModal = () => {
               </div>
             </div>
 
+
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Input
@@ -248,6 +264,19 @@ const ExpenseModal = () => {
                 />
               </div>
             </div>
+
+             {(branchOptions.length > 0 && !formData.branch_id) &&  (
+                  <Input
+                    type="select"
+                    label="Branch"
+                    placeholder="Select branch"
+                    required
+                    value={formData.branch_id}
+                    onChange={(value)=>handleChange("branch_id", value)}
+                    selectOptions={branchOptions}
+                    prefixIcon={<MapPin size={14} />}
+                  />
+                ) }
           </div>
         </form>
       </div>

@@ -33,6 +33,7 @@ export interface ExpenseCategory {
 }
 
 export interface ExpenseFormData {
+  branch_id: string;
   title: string;
   description: string;
   amount: string;

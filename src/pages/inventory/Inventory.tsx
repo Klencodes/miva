@@ -167,7 +167,7 @@ const Inventory = () => {
   // ── Adjust Price ──────────────────────────────────────────────────────────
   const handleAdjustPrice = async (item: InventoryItem) => {
     const result = await openModal(AdjustPriceModal, {
-      data: { item },
+      data: { item, currency: currentEntity?.currency },
       side: "right",
       size: "lg",
     });
@@ -205,6 +205,7 @@ const Inventory = () => {
   const handleAddEditItem = async (item?: InventoryItem) => {
     const result = await openModal(AddEditInventory, {
       data: {
+        currency: currentEntity?.currency,
         item,
         branch_id: item?.branch_id || branch?.id,
       },
@@ -233,13 +234,13 @@ const Inventory = () => {
       bold: true,
       onClick: (item: InventoryItem) => handleAddEditItem(item),
     },
-    {
-      header: "PART #",
-      sortable: true,
-      sortField: "part_number",
-      value: (item: InventoryItem) => item.part_number || "—",
-      type: "column",
-    },
+    // {
+    //   header: "PART #",
+    //   sortable: true,
+    //   sortField: "part_number",
+    //   value: (item: InventoryItem) => item.part_number || "—",
+    //   type: "column",
+    // },
     {
       header: "BRANCH",
       value: (item: InventoryItem) => {
@@ -303,14 +304,14 @@ const Inventory = () => {
       header: "COST",
       sortable: true,
       sortField: "cost",
-      value: (item: InventoryItem) => `GHS ${item.cost?.toFixed(2) || "0.00"}`,
+      value: (item: InventoryItem) => `${currentEntity?.currency} ${item.cost?.toFixed(2) || "0.00"}`,
       type: "column",
     },
     {
       header: "PRICE",
       sortable: true,
       sortField: "price",
-      value: (item: InventoryItem) => `GHS ${item.price?.toFixed(2) || "0.00"}`,
+      value: (item: InventoryItem) => `${currentEntity?.currency} ${item.price?.toFixed(2) || "0.00"}`,
       type: "column",
       bold: true,
     },

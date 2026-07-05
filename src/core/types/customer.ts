@@ -19,6 +19,7 @@ export interface Customer {
   recent_invoices?: Array<{
     id: string;
     number: string;
+    currency: string;
     total: number;
     status: string;
     created_at: string;

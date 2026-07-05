@@ -1,13 +1,13 @@
 // components/Header.tsx
 import { Bell, InfoIcon, Menu, Moon, SunDimIcon } from "lucide-react";
 import React, { useEffect, useState } from "react";
-import { useTheme } from "../../core/contexts/ThemeProvider";
+import { useTheme } from "../../../core/contexts/ThemeProvider";
 import { useNavigate } from "react-router-dom";
-import { useStore } from "../../core/contexts/StoreProvider";
-import EntitySwitcher from "./sidebar/EntitySwitcher";
-import UserService from "../../core/services/user";
-import { eventService } from "../../core/services/events";
-import { Entity } from "../../core/types";
+import { useStore } from "../../../core/contexts/StoreProvider";
+import UserService from "../../../core/services/user";
+import { eventService } from "../../../core/services/events";
+import { Entity } from "../../../core/types";
+import EntitySwitcher from "./EntitySwitcher";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface HeaderProps {

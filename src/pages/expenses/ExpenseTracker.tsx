@@ -187,6 +187,7 @@ const ExpenseTracker: React.FC = () => {
       console.error('Error fetching categories, using defaults:', error);
       setCategories(buildCategoryList(DEFAULT_CATEGORIES));
     }
+    //eslint-disable-next-line
   }, []);
 
   // ── Fetch Statistics from Server (Combined) ─────────────────────────────
@@ -225,6 +226,7 @@ const ExpenseTracker: React.FC = () => {
     } finally {
       setStatsLoading(false);
     }
+    // eslint-disable-next-line
   }, [filterCategory, filterStatus, searchQuery, branch]);
 
   // ── Fetch Expenses ────────────────────────────────────────────────────────
@@ -263,19 +265,23 @@ const ExpenseTracker: React.FC = () => {
     } finally {
       setLoading(false);
     }
+    // eslint-disable-next-line
   }, [page, searchQuery, filterCategory, filterStatus, branch]);
 
   // ── Effects ───────────────────────────────────────────────────────────────
   useEffect(() => {
     fetchExpenses(page, searchQuery, filterCategory, filterStatus);
+    // eslint-disable-next-line
   }, [page, searchQuery, filterCategory, filterStatus, refreshKey, branch]);
 
   useEffect(() => {
     fetchStats();
+    // eslint-disable-next-line
   }, [filterCategory, filterStatus, searchQuery, refreshKey, branch]);
 
   useEffect(() => {
     fetchCategories();
+    // eslint-disable-next-line
   }, []);
 
   useEffect(() => {
@@ -371,7 +377,9 @@ const ExpenseTracker: React.FC = () => {
       data: { 
         mode: isEdit ? "edit" : "create", 
         expense: expense || null, 
-        categories 
+        categories,
+        entity,
+        branch: branch || null,
       },
       side: "right",
       size: "lg",

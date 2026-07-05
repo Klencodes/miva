@@ -1,4 +1,10 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useRef,
+} from "react";
 import DashboardService from "../../core/services/dashboard";
 import {
   Package,
@@ -13,9 +19,7 @@ import {
   CheckCircle,
   Clock,
   Activity,
-  Building2,
   Layers,
-  Building,
   Receipt,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -30,14 +34,12 @@ import {
   PieChart,
   Pie,
   Cell,
-
 } from "recharts";
 import { useStore } from "../../core/contexts/StoreProvider";
 import { eventService } from "../../core/services/events";
 import { DashboardStats } from "../../core/types";
-import { Input } from "../../components/common";
+import { Button, Input } from "../../components/common";
 import { usePageTitle } from "../../core/hooks/usePageTitle";
-
 
 // ─── Color Palette ──────────────────────────────────────────────────────────
 const COLORS = {
@@ -71,24 +73,6 @@ const CHART_COLORS = [
   COLORS.indigo,
 ];
 
-// ─── Types ──────────────────────────────────────────────────────────────────
-interface DashboardEntity {
-  id: string;
-  name: string;
-  branch_count: number;
-  is_active: boolean;
-}
-
-interface DashboardBranch {
-  id: string;
-  name: string;
-  entity_id: string;
-  invoice_count: number;
-  inventory_count: number;
-  is_active: boolean;
-  is_headquarters?: boolean;
-}
-
 // ─── Stat Card Component ──────────────────────────────────────────────────
 interface StatCardProps {
   title: string;
@@ -114,7 +98,7 @@ const StatCard: React.FC<StatCardProps> = ({
 }) => {
   return (
     <div
-      className={`bg-card border border-border p-6 shadow-sm hover:shadow-md transition-all duration-300 ${onClick ? 'cursor-pointer hover:border-primary/30' : ''}`}
+      className={`bg-card border border-border p-6 shadow-sm hover:shadow-md transition-all duration-300 ${onClick ? "cursor-pointer hover:border-primary/30" : ""}`}
       onClick={onClick}
     >
       <div className="flex items-start justify-between">
@@ -173,13 +157,17 @@ const EmptyState: React.FC<{
 
 // ─── Main Dashboard Component ─────────────────────────────────────────────
 const Dashboard: React.FC = () => {
-  const { user, branch, entity } = useStore();
+  const { user, branch, entity, setBranch, setEntity } = useStore();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [dashboardData, setDashboardData] = useState<DashboardStats | null>(null);
-  const storeBranchRef = useRef(branch); 
+  const [dashboardData, setDashboardData] = useState<DashboardStats | null>(
+    null,
+  );
+  const storeBranchRef = useRef(branch);
 
-  useEffect(() => { storeBranchRef.current = branch; }, [branch]); // NEW
+  useEffect(() => {
+    storeBranchRef.current = branch;
+  }, [branch]); // NEW
 
   usePageTitle("Insights");
   const [dateRange, setDateRange] = useState<{
@@ -191,10 +179,11 @@ const Dashboard: React.FC = () => {
   });
 
   const currentSelectionLabel = useMemo(() => {
-  if (!entity) return "Select Organisation";
-  return branch ? `${entity.name} › ${branch.name}` : `${entity.name} › All Branches`;
-}, [entity, branch]);
-
+    if (!entity) return "Select Organisation";
+    return branch
+      ? `${entity.name} › ${branch.name}`
+      : `${entity.name} › All Branches`;
+  }, [entity, branch]);
   // ── Fetch Dashboard Data ──────────────────────────────────────────────────
   const fetchDashboardData = useCallback(async () => {
     try {
@@ -226,7 +215,6 @@ const Dashboard: React.FC = () => {
       if (response.success) {
         const data = response.results as DashboardStats;
         setDashboardData(data);
-
       } else {
         toast.error("Error", {
           description: response.message || "Failed to load dashboard data",
@@ -260,6 +248,25 @@ const Dashboard: React.FC = () => {
     toast.success("Success", { description: "Dashboard refreshed" });
   };
 
+  const viewOrgsOverview = useCallback(async () => {
+    setEntity({
+      id: "ALL_ENTITIES",
+      name: "All Entities",
+      registration_number: "SYS-344498543",
+      tax_id: "",
+      is_active: false,
+      created_at: "",
+      updated_at: "",
+      user_role: "",
+      is_primary: false,
+      currency: "GHS",
+      country: "",
+      metadata: undefined,
+      branches: [],
+    });
+    setBranch(null);
+    //eslint-disable-next-line
+  }, [entity, branch, setEntity, setBranch]);
 
   if (loading) {
     return (
@@ -275,17 +282,73 @@ const Dashboard: React.FC = () => {
   const data = dashboardData;
   if (!data) return null;
 
-  const { summary, inventory, invoices, expenses, weekly_sales, top_selling_items, inventory_by_type, recent_transactions, invoice_status_breakdown, low_stock, entities, branches } = data;
+  const {
+    summary,
+    inventory,
+    invoices,
+    expenses,
+    weekly_sales,
+    top_selling_items,
+    inventory_by_type,
+    recent_transactions,
+    invoice_status_breakdown,
+    low_stock,
+  } = data;
 
   // ── Status Configuration ──────────────────────────────────────────────────
-  const statusConfig: Record<string, { label: string; icon: any; color: string; bg: string; bar: string }> = {
-    paid: { label: "Paid", icon: CheckCircle, color: "text-emerald-600", bg: "bg-emerald-50", bar: "bg-emerald-500" },
-    invoiced: { label: "Invoiced", icon: FileText, color: "text-blue-600", bg: "bg-blue-50", bar: "bg-blue-500" },
-    partially: { label: "Partially Paid", icon: Clock, color: "text-amber-600", bg: "bg-amber-50", bar: "bg-amber-500" },
-    overdue: { label: "Overdue", icon: AlertCircle, color: "text-rose-600", bg: "bg-rose-50", bar: "bg-rose-500" },
-    draft: { label: "Draft", icon: FileText, color: "text-slate-600", bg: "bg-slate-50", bar: "bg-slate-400" },
-    quoted: { label: "Quoted", icon: FileText, color: "text-indigo-600", bg: "bg-indigo-50", bar: "bg-indigo-400" },
-    cancelled: { label: "Cancelled", icon: XCircle, color: "text-rose-600", bg: "bg-rose-50", bar: "bg-rose-400" },
+  const statusConfig: Record<
+    string,
+    { label: string; icon: any; color: string; bg: string; bar: string }
+  > = {
+    paid: {
+      label: "Paid",
+      icon: CheckCircle,
+      color: "text-emerald-600",
+      bg: "bg-emerald-50",
+      bar: "bg-emerald-500",
+    },
+    invoiced: {
+      label: "Invoiced",
+      icon: FileText,
+      color: "text-blue-600",
+      bg: "bg-blue-50",
+      bar: "bg-blue-500",
+    },
+    partially: {
+      label: "Partially Paid",
+      icon: Clock,
+      color: "text-amber-600",
+      bg: "bg-amber-50",
+      bar: "bg-amber-500",
+    },
+    overdue: {
+      label: "Overdue",
+      icon: AlertCircle,
+      color: "text-rose-600",
+      bg: "bg-rose-50",
+      bar: "bg-rose-500",
+    },
+    draft: {
+      label: "Draft",
+      icon: FileText,
+      color: "text-slate-600",
+      bg: "bg-slate-50",
+      bar: "bg-slate-400",
+    },
+    quoted: {
+      label: "Quoted",
+      icon: FileText,
+      color: "text-indigo-600",
+      bg: "bg-indigo-50",
+      bar: "bg-indigo-400",
+    },
+    cancelled: {
+      label: "Cancelled",
+      icon: XCircle,
+      color: "text-rose-600",
+      bg: "bg-rose-50",
+      bar: "bg-rose-400",
+    },
   };
 
   return (
@@ -295,11 +358,11 @@ const Dashboard: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold text-text">Business Insights</h1>
           <p className="text-text-light text-sm">
-            Welcome back, {user?.first_name || "User"}! Here's your business overview.
+            Welcome back, {user?.first_name || "User"}! Here's your business
+            overview.
           </p>
         </div>
         <div className="flex items-center gap-3 w-full sm:w-auto flex-wrap">
-         
           <div className="flex-1 sm:flex-initial min-w-[180px]">
             <Input
               label="Date Range"
@@ -314,20 +377,38 @@ const Dashboard: React.FC = () => {
             disabled={refreshing}
             className="p-2 hover:bg-background rounded-lg transition-colors disabled:opacity-50 flex-shrink-0"
           >
-            <RefreshCw className={`w-5 h-5 text-text-light ${refreshing ? "animate-spin" : ""}`} />
+            <RefreshCw
+              className={`w-5 h-5 text-text-light ${refreshing ? "animate-spin" : ""}`}
+            />
           </button>
         </div>
       </div>
 
       {/* Current Selection Badge */}
-      <div className="flex items-center gap-2 px-3 py-1.5 bg-primary-5 rounded-full w-fit">
-        <Layers className="w-3.5 h-3.5 text-primary" />
-        <span className="text-xs font-medium text-primary">{currentSelectionLabel}</span>
-        {branch?.id && branch?.id !== "ALL_ENTITIES" && (
-          <span className="text-[10px] text-text-light bg-white/50 px-2 py-0.5 rounded-full">Branch</span>
-        )}
-        {entity?.id === "ALL_ENTITIES" && (
-          <span className="text-[10px] text-text-light bg-white/50 px-2 py-0.5 rounded-full">All Organisations</span>
+      <div className="flex flex-row justify-between items-center">
+        <div className="flex items-center gap-2 px-3 py-1.5 bg-primary-5 rounded-full w-fit">
+          <Layers className="w-3.5 h-3.5 text-primary" />
+          <span className="text-xs font-medium text-primary">
+            {currentSelectionLabel}
+          </span>
+          {branch?.id && branch?.id !== "ALL_ENTITIES" && (
+            <span className="text-[10px] text-text-light bg-white/50 px-2 py-0.5 rounded-full">
+              Branch
+            </span>
+          )}
+          {entity?.id === "ALL_ENTITIES" && (
+            <span className="text-[10px] text-text-light bg-white/50 px-2 py-0.5 rounded-full">
+              All Organisations
+            </span>
+          )}
+        </div>
+
+        {entity?.id !== "ALL_ENTITIES" && (
+          <div className="flex items-center gap-2 px-3 py-1.5 bg-primary-5 rounded-full w-fit">
+            <Button variant="ghost" onClick={() => viewOrgsOverview()}>
+              View All Organisation Overview
+            </Button>
+          </div>
         )}
       </div>
 
@@ -335,28 +416,28 @@ const Dashboard: React.FC = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Total Revenue"
-          value={`GHS ${summary.total_revenue.toFixed(2)}`}
+          value={`${entity?.currency} ${summary.total_revenue.toFixed(2)}`}
           icon={<DollarSign className="w-6 h-6" />}
           subtitle={`${invoices.total_invoices} invoices`}
           color={COLORS.success}
         />
         <StatCard
           title="Total Inventory Value"
-          value={`GHS ${inventory.total_value.toFixed(2)}`}
+          value={`${entity?.currency} ${inventory.total_value.toFixed(2)}`}
           icon={<Package className="w-6 h-6" />}
           subtitle={`${inventory.total_items} items · ${inventory.total_quantity} units`}
           color={COLORS.primary}
         />
         <StatCard
           title="Total Expenses"
-          value={`GHS ${expenses.total_expenses.toFixed(2)}`}
+          value={`${entity?.currency} ${expenses.total_expenses.toFixed(2)}`}
           icon={<Receipt className="w-6 h-6" />}
           subtitle={`${expenses.count} transactions`}
           color={COLORS.danger}
         />
         <StatCard
           title="Net Profit"
-          value={`GHS ${summary.net_profit.toFixed(2)}`}
+          value={`${entity?.currency} ${summary.net_profit.toFixed(2)}`}
           icon={<TrendingUp className="w-6 h-6" />}
           subtitle={`${summary.pending_invoices} pending invoices`}
           color={summary.net_profit >= 0 ? COLORS.success : COLORS.danger}
@@ -364,13 +445,17 @@ const Dashboard: React.FC = () => {
       </div>
 
       {/* Quick Stats Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <div className="bg-card border border-border p-4 text-center">
-          <p className="text-2xl font-bold text-text">{invoices.total_invoices}</p>
+          <p className="text-2xl font-bold text-text">
+            {invoices.total_invoices}
+          </p>
           <p className="text-xs text-text-light">Total Invoices</p>
         </div>
         <div className="bg-card border border-border p-4 text-center">
-          <p className="text-2xl font-bold text-text">{invoices.pending_count}</p>
+          <p className="text-2xl font-bold text-text">
+            {invoices.pending_count}
+          </p>
           <p className="text-xs text-text-light">Pending</p>
         </div>
         <div className="bg-card border border-border p-4 text-center">
@@ -378,16 +463,14 @@ const Dashboard: React.FC = () => {
           <p className="text-xs text-text-light">Paid</p>
         </div>
         <div className="bg-card border border-border p-4 text-center">
-          <p className="text-2xl font-bold text-text">{invoices.overdue_count}</p>
+          <p className="text-2xl font-bold text-text">
+            {invoices.overdue_count}
+          </p>
           <p className="text-xs text-text-light">Overdue</p>
         </div>
         <div className="bg-card border border-border p-4 text-center">
           <p className="text-2xl font-bold text-text">{low_stock.total}</p>
           <p className="text-xs text-text-light">Low Stock</p>
-        </div>
-        <div className="bg-card border border-border p-4 text-center">
-          <p className="text-2xl font-bold text-text">{entities.length}</p>
-          <p className="text-xs text-text-light">Organisations</p>
         </div>
       </div>
 
@@ -398,7 +481,9 @@ const Dashboard: React.FC = () => {
           <div className="flex justify-between items-center mb-4">
             <div>
               <h3 className="text-sm font-semibold text-text">Weekly Sales</h3>
-              <p className="text-[11px] text-text-light">Last 7 days performance</p>
+              <p className="text-[11px] text-text-light">
+                Last 7 days performance
+              </p>
             </div>
             <span className="px-2.5 py-1 text-[11px] font-medium bg-primary-5 text-primary rounded-full">
               {weekly_sales.length} days
@@ -408,19 +493,47 @@ const Dashboard: React.FC = () => {
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={weekly_sales}>
                 <defs>
-                  <linearGradient id="salesGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor={COLORS.primary} stopOpacity={0.3} />
-                    <stop offset="95%" stopColor={COLORS.primary} stopOpacity={0} />
+                  <linearGradient
+                    id="salesGradient"
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="1"
+                  >
+                    <stop
+                      offset="5%"
+                      stopColor={COLORS.primary}
+                      stopOpacity={0.3}
+                    />
+                    <stop
+                      offset="95%"
+                      stopColor={COLORS.primary}
+                      stopOpacity={0}
+                    />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
                 <XAxis dataKey="day" stroke="#9CA3AF" fontSize={11} />
                 <YAxis stroke="#9CA3AF" fontSize={11} />
                 <Tooltip
-                  contentStyle={{ backgroundColor: "white", border: "1px solid #E5E7EB", borderRadius: "8px", fontSize: "12px" }}
-                  formatter={(value: any) => [`GHC ${value.toFixed(2)}`, "Revenue"]}
+                  contentStyle={{
+                    backgroundColor: "white",
+                    border: "1px solid #E5E7EB",
+                    borderRadius: "8px",
+                    fontSize: "12px",
+                  }}
+                  formatter={(value: any) => [
+                    `GHC ${value.toFixed(2)}`,
+                    "Revenue",
+                  ]}
                 />
-                <Area type="monotone" dataKey="amount" stroke={COLORS.primary} fill="url(#salesGradient)" strokeWidth={2} />
+                <Area
+                  type="monotone"
+                  dataKey="amount"
+                  stroke={COLORS.primary}
+                  fill="url(#salesGradient)"
+                  strokeWidth={2}
+                />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -430,8 +543,12 @@ const Dashboard: React.FC = () => {
         <div className="bg-card border border-border p-6 shadow-sm hover:shadow-md transition-shadow duration-300">
           <div className="flex justify-between items-center mb-4">
             <div>
-              <h3 className="text-sm font-semibold text-text">Inventory by Type</h3>
-              <p className="text-[11px] text-text-light">Distribution across categories</p>
+              <h3 className="text-sm font-semibold text-text">
+                Inventory by Type
+              </h3>
+              <p className="text-[11px] text-text-light">
+                Distribution across categories
+              </p>
             </div>
             <span className="px-2.5 py-1 text-[11px] font-medium bg-primary-5 text-primary rounded-full">
               {inventory.total_items} items
@@ -447,15 +564,27 @@ const Dashboard: React.FC = () => {
                   cx="50%"
                   cy="50%"
                   outerRadius={80}
-                  label={({ name, percent }: any) => name && percent > 0.05 ? `${name} ${(percent * 100).toFixed(0)}%` : ""}
+                  label={({ name, percent }: any) =>
+                    name && percent > 0.05
+                      ? `${name} ${(percent * 100).toFixed(0)}%`
+                      : ""
+                  }
                   labelLine={false}
                 >
                   {inventory_by_type.map((entry: any, index: number) => (
-                    <Cell key={`cell-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                    <Cell
+                      key={`cell-${index}`}
+                      fill={CHART_COLORS[index % CHART_COLORS.length]}
+                    />
                   ))}
                 </Pie>
                 <Tooltip
-                  contentStyle={{ backgroundColor: "white", border: "1px solid #E5E7EB", borderRadius: "8px", fontSize: "12px" }}
+                  contentStyle={{
+                    backgroundColor: "white",
+                    border: "1px solid #E5E7EB",
+                    borderRadius: "8px",
+                    fontSize: "12px",
+                  }}
                   formatter={(value: any) => [`${value} units`, "Quantity"]}
                 />
               </PieChart>
@@ -475,8 +604,12 @@ const Dashboard: React.FC = () => {
                   <FileText className="w-4 h-4 text-primary" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold text-text">Invoice Status</h3>
-                  <p className="text-[11px] text-text-light">Real-time breakdown</p>
+                  <h3 className="text-sm font-semibold text-text">
+                    Invoice Status
+                  </h3>
+                  <p className="text-[11px] text-text-light">
+                    Real-time breakdown
+                  </p>
                 </div>
               </div>
               <span className="px-2.5 py-1 text-[11px] font-medium bg-primary-5 text-primary rounded-full whitespace-nowrap">
@@ -485,12 +618,41 @@ const Dashboard: React.FC = () => {
             </div>
           </div>
           <div className="p-4 space-y-3">
-            {Object.keys(invoice_status_breakdown).filter(key => invoice_status_breakdown[key as keyof typeof invoice_status_breakdown]?.count > 0).length === 0 ? (
-              <EmptyState icon={<FileText className="w-6 h-6 text-text-light/40" />} title="No invoice data" description="Create your first invoice to get started" />
+            {Object.keys(invoice_status_breakdown).filter(
+              (key) =>
+                invoice_status_breakdown[
+                  key as keyof typeof invoice_status_breakdown
+                ]?.count > 0,
+            ).length === 0 ? (
+              <EmptyState
+                icon={<FileText className="w-6 h-6 text-text-light/40" />}
+                title="No invoice data"
+                description="Create your first invoice to get started"
+              />
             ) : (
               Object.entries(invoice_status_breakdown)
                 .filter(([_, data]) => data?.count > 0)
-                .sort(([statusA], [statusB]) => ["paid", "invoiced", "partially", "overdue", "draft", "quoted", "cancelled"].indexOf(statusA) - ["paid", "invoiced", "partially", "overdue", "draft", "quoted", "cancelled"].indexOf(statusB))
+                .sort(
+                  ([statusA], [statusB]) =>
+                    [
+                      "paid",
+                      "invoiced",
+                      "partially",
+                      "overdue",
+                      "draft",
+                      "quoted",
+                      "cancelled",
+                    ].indexOf(statusA) -
+                    [
+                      "paid",
+                      "invoiced",
+                      "partially",
+                      "overdue",
+                      "draft",
+                      "quoted",
+                      "cancelled",
+                    ].indexOf(statusB),
+                )
                 .map(([status, data]) => {
                   const total = invoices.total_invoices || 1;
                   const percentage = (data.count / total) * 100;
@@ -500,20 +662,33 @@ const Dashboard: React.FC = () => {
                     <div key={status} className="group">
                       <div className="flex items-center justify-between mb-1.5">
                         <div className="flex items-center gap-2 min-w-0">
-                          <div className={`p-1 rounded-full ${config.bg} flex-shrink-0`}>
+                          <div
+                            className={`p-1 rounded-full ${config.bg} flex-shrink-0`}
+                          >
                             <Icon className={`w-3.5 h-3.5 ${config.color}`} />
                           </div>
-                          <span className="text-sm font-medium text-text truncate">{config.label}</span>
+                          <span className="text-sm font-medium text-text truncate">
+                            {config.label}
+                          </span>
                         </div>
                         <div className="flex items-center gap-2 flex-shrink-0">
-                          <span className="font-semibold text-text text-sm">{data.count}</span>
-                          <span className={`text-xs font-medium ${config.color}`}>
-                            {percentage > 0 ? `${Math.round(percentage)}%` : "0%"}
+                          <span className="font-semibold text-text text-sm">
+                            {data.count}
+                          </span>
+                          <span
+                            className={`text-xs font-medium ${config.color}`}
+                          >
+                            {percentage > 0
+                              ? `${Math.round(percentage)}%`
+                              : "0%"}
                           </span>
                         </div>
                       </div>
                       <div className="w-full h-2 bg-background rounded-full overflow-hidden">
-                        <div className={`h-full rounded-full transition-all duration-700 ease-out ${config.bar}`} style={{ width: `${Math.min(percentage, 100)}%` }} />
+                        <div
+                          className={`h-full rounded-full transition-all duration-700 ease-out ${config.bar}`}
+                          style={{ width: `${Math.min(percentage, 100)}%` }}
+                        />
                       </div>
                     </div>
                   );
@@ -531,36 +706,67 @@ const Dashboard: React.FC = () => {
                   <TrendingUp className="w-4 h-4 text-emerald-600" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold text-text">Top Selling</h3>
-                  <p className="text-[11px] text-text-light">Best performing items</p>
+                  <h3 className="text-sm font-semibold text-text">
+                    Top Selling
+                  </h3>
+                  <p className="text-[11px] text-text-light">
+                    Best performing items
+                  </p>
                 </div>
               </div>
             </div>
           </div>
           <div className="p-4 space-y-2.5">
             {top_selling_items.length === 0 ? (
-              <EmptyState icon={<Package className="w-6 h-6 text-text-light/40" />} title="No sales data" description="Start selling to see your top items" />
+              <EmptyState
+                icon={<Package className="w-6 h-6 text-text-light/40" />}
+                title="No sales data"
+                description="Start selling to see your top items"
+              />
             ) : (
               top_selling_items.slice(0, 5).map((item: any, index: number) => {
                 const maxRevenue = top_selling_items[0]?.revenue || 1;
                 const progress = (item.revenue / maxRevenue) * 100;
-                const rankStyles = ["bg-amber-100 text-amber-700", "bg-slate-200 text-slate-700", "bg-amber-50/80 text-amber-600", "bg-blue-50 text-blue-600", "bg-slate-50 text-slate-500"];
-                const barColors = ["bg-amber-500", "bg-slate-400", "bg-amber-400", "bg-blue-500", "bg-slate-300"];
+                const rankStyles = [
+                  "bg-amber-100 text-amber-700",
+                  "bg-slate-200 text-slate-700",
+                  "bg-amber-50/80 text-amber-600",
+                  "bg-blue-50 text-blue-600",
+                  "bg-slate-50 text-slate-500",
+                ];
+                const barColors = [
+                  "bg-amber-500",
+                  "bg-slate-400",
+                  "bg-amber-400",
+                  "bg-blue-500",
+                  "bg-slate-300",
+                ];
                 return (
                   <div key={item.id || index} className="group">
                     <div className="flex items-center gap-3">
-                      <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${rankStyles[index] || rankStyles[4]}`}>
+                      <div
+                        className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${rankStyles[index] || rankStyles[4]}`}
+                      >
                         {index + 1}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-medium text-text truncate">{item.name}</span>
-                          <span className="text-sm font-semibold text-emerald-600 whitespace-nowrap">GHC {item.revenue.toFixed(2)}</span>
+                          <span className="text-sm font-medium text-text truncate">
+                            {item.name}
+                          </span>
+                          <span className="text-sm font-semibold text-emerald-600 whitespace-nowrap">
+                            GHC {item.revenue.toFixed(2)}
+                          </span>
                         </div>
                         <div className="flex items-center gap-3 mt-0.5">
-                          <span className="text-[11px] text-text-light">{item.quantity} units</span>
+                          <span className="text-[11px] text-text-light">
+                            {item.quantity} units
+                          </span>
                           <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                            <div className={`h-full rounded-full transition-all duration-700 ${barColors[index] || barColors[4]}`} style={{ width: `${Math.min(progress, 100)}%` }} />
+                            <div
+                              className={`h-full rounded-full transition-all duration-700 ${barColors[index] || barColors[4]}`}
+                              style={{ width: `${Math.min(progress, 100)}%` }}
+                            />
                           </div>
                         </div>
                       </div>
@@ -581,56 +787,81 @@ const Dashboard: React.FC = () => {
                   <Activity className="w-4 h-4 text-indigo-600" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold text-text">Recent Activity</h3>
-                  <p className="text-[11px] text-text-light">Latest transactions</p>
+                  <h3 className="text-sm font-semibold text-text">
+                    Recent Activity
+                  </h3>
+                  <p className="text-[11px] text-text-light">
+                    Latest transactions
+                  </p>
                 </div>
               </div>
             </div>
           </div>
           <div className="p-4 space-y-3">
             {recent_transactions.length === 0 ? (
-              <EmptyState icon={<Activity className="w-6 h-6 text-text-light/40" />} title="No recent activity" description="Transactions will appear here" />
+              <EmptyState
+                icon={<Activity className="w-6 h-6 text-text-light/40" />}
+                title="No recent activity"
+                description="Transactions will appear here"
+              />
             ) : (
-              recent_transactions.slice(0, 4).map((transaction: any, idx: number) => (
-                <div key={transaction.id || idx} className="flex items-start gap-3 pb-3 border-b border-border last:border-0 last:pb-0">
-                  <div className={`p-2 rounded-xl ${transaction.type === "invoice" ? "bg-blue-50" : "bg-emerald-50"}`}>
-                    {transaction.type === "invoice" ? (
-                      <FileText className={`w-4 h-4 ${transaction.status === "paid" ? "text-emerald-600" : "text-blue-600"}`} />
-                    ) : (
-                      <DollarSign className="w-4 h-4 text-emerald-600" />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-text truncate">{transaction.description}</p>
-                    <div className="flex items-center gap-2 mt-1 flex-wrap">
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
-                        transaction.status === "paid" || transaction.status === "completed"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : transaction.status === "pending"
-                            ? "bg-amber-50 text-amber-700"
-                            : "bg-rose-50 text-rose-700"
-                      }`}>
-                        {transaction.status}
-                      </span>
-                      <span className="text-[10px] text-text-light">
-                        {new Date(transaction.date).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-                      </span>
-                      {transaction.amount > 0 && (
-                        <span className="text-[10px] font-medium text-emerald-600 ml-auto">
-                          +GHC {transaction.amount.toFixed(2)}
-                        </span>
+              recent_transactions
+                .slice(0, 4)
+                .map((transaction: any, idx: number) => (
+                  <div
+                    key={transaction.id || idx}
+                    className="flex items-start gap-3 pb-3 border-b border-border last:border-0 last:pb-0"
+                  >
+                    <div
+                      className={`p-2 rounded-xl ${transaction.type === "invoice" ? "bg-blue-50" : "bg-emerald-50"}`}
+                    >
+                      {transaction.type === "invoice" ? (
+                        <FileText
+                          className={`w-4 h-4 ${transaction.status === "paid" ? "text-emerald-600" : "text-blue-600"}`}
+                        />
+                      ) : (
+                        <DollarSign className="w-4 h-4 text-emerald-600" />
                       )}
                     </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium text-text truncate">
+                        {transaction.description}
+                      </p>
+                      <div className="flex items-center gap-2 mt-1 flex-wrap">
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${
+                            transaction.status === "paid" ||
+                            transaction.status === "completed"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : transaction.status === "pending"
+                                ? "bg-amber-50 text-amber-700"
+                                : "bg-rose-50 text-rose-700"
+                          }`}
+                        >
+                          {transaction.status}
+                        </span>
+                        <span className="text-[10px] text-text-light">
+                          {new Date(transaction.date).toLocaleDateString(
+                            undefined,
+                            { month: "short", day: "numeric" },
+                          )}
+                        </span>
+                        {transaction.amount > 0 && (
+                          <span className="text-[10px] font-medium text-emerald-600 ml-auto">
+                            +GHC {transaction.amount.toFixed(2)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              ))
+                ))
             )}
           </div>
         </div>
       </div>
 
       {/* Entities & Branches Overview */}
-      <div className="bg-card border border-border overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-300">
+      {/* <div className="bg-card border border-border overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-300">
         <div className="px-5 py-4 border-b border-border bg-gradient-to-br from-slate-5/15 to-transparent">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -685,24 +916,36 @@ const Dashboard: React.FC = () => {
             })}
           </div>
         </div>
-      </div>
+      </div> */}
 
       {/* Expense & Profit Summary */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-card border border-border p-4 shadow-sm">
           <p className="text-xs text-text-light">Total Expenses</p>
-          <p className="text-xl font-bold text-text">GHS {expenses.total_expenses.toFixed(2)}</p>
-          <p className="text-xs text-text-light mt-1">{expenses.count} transactions</p>
+          <p className="text-xl font-bold text-text">
+            {entity?.currency} {expenses.total_expenses.toFixed(2)}
+          </p>
+          <p className="text-xs text-text-light mt-1">
+            {expenses.count} transactions
+          </p>
         </div>
         <div className="bg-card border border-border p-4 shadow-sm">
           <p className="text-xs text-text-light">Pending Expenses</p>
-          <p className="text-xl font-bold text-amber-600">GHS {expenses.pending_amount.toFixed(2)}</p>
-          <p className="text-xs text-text-light mt-1">{expenses.pending_count} pending</p>
+          <p className="text-xl font-bold text-amber-600">
+            {entity?.currency} {expenses.pending_amount.toFixed(2)}
+          </p>
+          <p className="text-xs text-text-light mt-1">
+            {expenses.pending_count} pending
+          </p>
         </div>
         <div className="bg-card border border-border p-4 shadow-sm">
           <p className="text-xs text-text-light">Paid Expenses</p>
-          <p className="text-xl font-bold text-emerald-600">GHS {expenses.paid_amount.toFixed(2)}</p>
-          <p className="text-xs text-text-light mt-1">{expenses.paid_count} paid</p>
+          <p className="text-xl font-bold text-emerald-600">
+            {entity?.currency} {expenses.paid_amount.toFixed(2)}
+          </p>
+          <p className="text-xs text-text-light mt-1">
+            {expenses.paid_count} paid
+          </p>
         </div>
       </div>
     </div>

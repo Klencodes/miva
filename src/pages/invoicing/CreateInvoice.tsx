@@ -405,7 +405,7 @@ const CreateInvoice = () => {
 
   const discountTypeOptions: SelectOption[] = [
     { value: "percentage", label: "Percentage (%)" },
-    { value: "fixed", label: "Fixed Amount (GHS)" },
+    { value: "fixed", label: `Fixed Amount (${entity?.currency})` },
   ];
 
   const termsOptions: SelectOption[] = [
@@ -569,7 +569,7 @@ const CreateInvoice = () => {
         covid_levy: taxRates.covid_levy_enabled ? taxRates.covid_levy : 0,
         notes: notes || undefined,
         terms: terms || "Due on Receipt",
-        currency: entity?.currency || "GHC",
+        currency: entity?.currency,
         status: status,
         payments: payments,
         amount_paid: paymentAmount || 0,
@@ -630,7 +630,7 @@ const CreateInvoice = () => {
           <div className="text-right">
             <div className="text-sm text-text-light">Total</div>
             <div className="text-2xl font-bold text-emerald-600">
-              GHS {total.toFixed(2)}
+              {entity?.currency} {total.toFixed(2)}
             </div>
           </div>
         </div>
@@ -836,7 +836,7 @@ const CreateInvoice = () => {
                               <span>Type: {item.type}</span>
                               <span>{item.quantity} available</span>
                               <span className="font-medium text-emerald-600">
-                                GHS {item.price.toFixed(2)}
+                                {entity?.currency} {item.price.toFixed(2)}
                               </span>
                             </div>
                           </div>
@@ -924,8 +924,8 @@ const CreateInvoice = () => {
                               min="1"
                             />
                           </td>
-                          <td className="px-4 py-3 text-right text-text-light">GHS {item.price.toFixed(2)}</td>
-                          <td className="px-4 py-3 text-right font-medium text-text">GHS {item.total.toFixed(2)}</td>
+                          <td className="px-4 py-3 text-right text-text-light">{entity?.currency} {item.price.toFixed(2)}</td>
+                          <td className="px-4 py-3 text-right font-medium text-text">{entity?.currency} {item.total.toFixed(2)}</td>
                           <td className="px-4 py-3 text-center">
                             <button
                               onClick={() => removeItem(item.id)}
@@ -958,7 +958,7 @@ const CreateInvoice = () => {
                 <div>
                   <Input
                     type="number"
-                    label={discountType === "percentage" ? "Discount %" : "Discount Amount (GHS)"}
+                    label={discountType === "percentage" ? "Discount %" : `Discount Amount (${entity?.currency})`}
                     labelType="default"
                     value={isDiscountFocused && discountRate === 0 ? "" : discountRate}
                     onChange={(value: number) => {
@@ -980,41 +980,41 @@ const CreateInvoice = () => {
               <div className="max-w-sm ml-auto space-y-2">
                 <div className="flex justify-between text-sm">
                   <span className="text-text-light">Subtotal:</span>
-                  <span className="text-text">GHS {subtotal.toFixed(2)}</span>
+                  <span className="text-text">{entity?.currency} {subtotal.toFixed(2)}</span>
                 </div>
                 {discountTotal > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-text-light">Discount:</span>
-                    <span className="text-red-600">-GHS {discountTotal.toFixed(2)}</span>
+                    <span className="text-red-600">-{entity?.currency} {discountTotal.toFixed(2)}</span>
                   </div>
                 )}
                 {taxRates.vat_enabled && taxRates.vat > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-text-light">{`VAT (${taxRates.vat}%)`}</span>
-                    <span className="text-text">GHS {vat.toFixed(2)}</span>
+                    <span className="text-text">{entity?.currency} {vat.toFixed(2)}</span>
                   </div>
                 )}
                 {taxRates.nhil_enabled && taxRates.nhil > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-text-light">{`NHIL (${taxRates.nhil}%)`}</span>
-                    <span className="text-text">GHS {nhil.toFixed(2)}</span>
+                    <span className="text-text">{entity?.currency} {nhil.toFixed(2)}</span>
                   </div>
                 )}
                 {taxRates.getfund_enabled && taxRates.getfund > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-text-light">{`GETFund (${taxRates.getfund}%):`}</span>
-                    <span className="text-text">GHS {getfund.toFixed(2)}</span>
+                    <span className="text-text">{entity?.currency} {getfund.toFixed(2)}</span>
                   </div>
                 )}
                 {taxRates.covid_levy_enabled && taxRates.covid_levy > 0 && (
                   <div className="flex justify-between text-sm">
                     <span className="text-text-light">{`COVID-19 Levy (${taxRates.covid_levy}%):`}</span>
-                    <span className="text-text">GHS {covidLevy.toFixed(2)}</span>
+                    <span className="text-text">{entity?.currency} {covidLevy.toFixed(2)}</span>
                   </div>
                 )}
                 <div className="border-t border-border pt-2 flex justify-between font-bold">
                   <span className="text-text">Total:</span>
-                  <span className="text-emerald-600 text-lg">GHS {total.toFixed(2)}</span>
+                  <span className="text-emerald-600 text-lg">{entity?.currency} {total.toFixed(2)}</span>
                 </div>
               </div>
             </div>
@@ -1051,7 +1051,7 @@ const CreateInvoice = () => {
                     <div>
                       <Input
                         type="number"
-                        label="Amount Paid (GHS)"
+                        label={`Amount Paid (${entity?.currency})`}
                         labelType="default"
                         value={isPaymentFocused && paymentAmount === 0 ? "" : paymentAmount}
                         onChange={(value: number) => {
@@ -1121,7 +1121,7 @@ const CreateInvoice = () => {
                           <div className="bg-background p-3 rounded-lg border border-border">
                             <div className="flex justify-between items-center">
                               <span className="text-text-light">Total Amount Due:</span>
-                              <span className="text-lg font-bold text-primary">GHS {total.toFixed(2)}</span>
+                              <span className="text-lg font-bold text-primary">{entity?.currency} {total.toFixed(2)}</span>
                             </div>
                           </div>
                         </div>
@@ -1138,7 +1138,7 @@ const CreateInvoice = () => {
                   >
                     <p className="text-sm">
                       <span className="font-semibold">{balanceLabel}:</span>{" "}
-                      {entity?.currency || "GHC"} {Math.abs(remainingBalance).toFixed(2)}
+                      {entity?.currency} {Math.abs(remainingBalance).toFixed(2)}
                     </p>
                   </div>
                 </div>

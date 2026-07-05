@@ -27,7 +27,7 @@ const CustomerDetail = () => {
   const navigate = useNavigate();
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-
+  const entity = modalData?.entity
   // Initialize customer from modal data
   useEffect(() => {
     if (modalData?.customer) {
@@ -151,7 +151,7 @@ const CustomerDetail = () => {
           {customer.total_spent !== undefined && customer.total_spent > 0 && (
             <span className="text-sm text-text-light flex items-center gap-1">
               <CreditCard className="w-3 h-3" />
-              Total Spent: GHS {customer.total_spent?.toFixed(2) || '0.00'}
+              Total Spent: {entity?.currency || "GHC"} {customer.total_spent?.toFixed(2) || '0.00'}
             </span>
           )}
         </div>
@@ -190,11 +190,11 @@ const CustomerDetail = () => {
             <p
               className={`text-xl font-bold ${(customer.balance || 0) > 0 ? "text-amber-600" : "text-emerald-600"}`}
             >
-              GHS {(customer.balance || 0).toFixed(2)}
+              {entity?.currency || "GHC"} {(customer.balance || 0).toFixed(2)}
             </p>
             {customer.total_balance !== undefined && (
               <p className="text-sm text-text-light mt-1">
-                Outstanding: GHS {customer.total_balance?.toFixed(2) || '0.00'}
+                Outstanding: {entity?.currency || "GHC"} {customer.total_balance?.toFixed(2) || '0.00'}
               </p>
             )}
           </div>
@@ -257,7 +257,7 @@ const CustomerDetail = () => {
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="font-semibold text-text">GHS {invoice.total.toFixed(2)}</p>
+                    <p className="font-semibold text-text">{invoice?.currency || "GHC"} {invoice.total.toFixed(2)}</p>
                     <span
                       className={`text-xs px-2 py-0.5 rounded-full ${
                         invoice.status === 'paid' ? 'bg-success-10 text-success' :
