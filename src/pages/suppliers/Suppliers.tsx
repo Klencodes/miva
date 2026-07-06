@@ -18,6 +18,7 @@ import SupplierService from "../../core/services/supplier";
 import { toast } from "sonner";
 import { usePageTitle } from "../../core/hooks/usePageTitle";
 import { eventService } from "../../core/services/events";
+import { useStore } from "../../core/contexts/StoreProvider";
 
 const ListSuppliers: React.FC = () => {
   const { openModal } = useModal();
@@ -33,15 +34,21 @@ const ListSuppliers: React.FC = () => {
   const [count, setCount] = useState(0);
   const [refreshKey, setRefreshKey] = useState(0);
   const LIMIT = 10;
-
+  const { user } = useStore();
   // ── Refs to always have latest values without re-creating fetch ────────────
   const searchRef = useRef(searchQuery);
   const filterStatusRef = useRef(filterStatus);
   const pageRef = useRef(page);
 
-  useEffect(() => { searchRef.current = searchQuery; }, [searchQuery]);
-  useEffect(() => { filterStatusRef.current = filterStatus; }, [filterStatus]);
-  useEffect(() => { pageRef.current = page; }, [page]);
+  useEffect(() => {
+    searchRef.current = searchQuery;
+  }, [searchQuery]);
+  useEffect(() => {
+    filterStatusRef.current = filterStatus;
+  }, [filterStatus]);
+  useEffect(() => {
+    pageRef.current = page;
+  }, [page]);
 
   // ── Helper functions ──────────────────────────────────────────────────────
   const getStatusColor = (status?: string) => {
@@ -98,11 +105,15 @@ const ListSuppliers: React.FC = () => {
         setSuppliers(response.results || []);
         setCount(response.count || 0);
       } else {
-        toast.error("Error", { description: response.message || "Failed to load suppliers" });
+        toast.error("Error", {
+          description: response.message || "Failed to load suppliers",
+        });
       }
     } catch (error: any) {
       console.error("Error fetching suppliers:", error);
-      toast.error("Error", { description: error.message || "Failed to load suppliers" });
+      toast.error("Error", {
+        description: error.message || "Failed to load suppliers",
+      });
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -117,7 +128,7 @@ const ListSuppliers: React.FC = () => {
 
   // ── Listen for refresh events ──────────────────────────────────────────────
   useEffect(() => {
-    const handleRefresh = () => setRefreshKey(prev => prev + 1);
+    const handleRefresh = () => setRefreshKey((prev) => prev + 1);
     eventService.onRefresh(handleRefresh);
     return () => eventService.offRefresh(handleRefresh);
   }, []);
@@ -139,8 +150,8 @@ const ListSuppliers: React.FC = () => {
 
   const handleSort = (sortValue: string) => {
     if (!sortValue) return;
-    const [field, direction] = sortValue.split('_');
-    const dir = direction as 'asc' | 'desc';
+    const [field, direction] = sortValue.split("_");
+    const dir = direction as "asc" | "desc";
 
     setSuppliers((prev) =>
       [...prev].sort((a, b) => {
@@ -153,7 +164,9 @@ const ListSuppliers: React.FC = () => {
           case "created_at":
           case "newest":
           case "oldest":
-            cmp = new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
+            cmp =
+              new Date(a.created_at || 0).getTime() -
+              new Date(b.created_at || 0).getTime();
             break;
           case "total_orders":
           case "orders":
@@ -171,7 +184,7 @@ const ListSuppliers: React.FC = () => {
         }
 
         return dir === "asc" ? cmp : -cmp;
-      })
+      }),
     );
   };
 
@@ -283,7 +296,7 @@ const ListSuppliers: React.FC = () => {
                 {item.address || "No address"}
               </div>
             </div>
-          </div>
+          </div>,
         ];
       },
       type: "column",
@@ -308,7 +321,7 @@ const ListSuppliers: React.FC = () => {
                 </span>
               )}
             </div>
-          </div>
+          </div>,
         ];
       },
       type: "column",
@@ -322,7 +335,7 @@ const ListSuppliers: React.FC = () => {
           <div className="flex items-center gap-2" key={item.id}>
             <Package className="w-4 h-4 text-text-light" />
             <span className="font-medium">{item.total_orders || 0}</span>
-          </div>
+          </div>,
         ];
       },
       type: "column",
@@ -337,7 +350,7 @@ const ListSuppliers: React.FC = () => {
             <span className="font-medium">
               {formatCurrency(item.total_spent)}
             </span>
-          </div>
+          </div>,
         ];
       },
       type: "column",
@@ -354,7 +367,7 @@ const ListSuppliers: React.FC = () => {
             <span className="text-sm text-text">
               {formatDate(item.created_at)}
             </span>
-          </div>
+          </div>,
         ];
       },
       type: "column",
@@ -371,7 +384,7 @@ const ListSuppliers: React.FC = () => {
             >
               {getStatusLabel(item.status)}
             </span>
-          </div>
+          </div>,
         ];
       },
       type: "column",
@@ -381,32 +394,37 @@ const ListSuppliers: React.FC = () => {
   // ── Row actions ────────────────────────────────────────────────────────────
   const getCustomActions = (item: Supplier) => {
     const actions = [];
-
     actions.push({
       title: "View Details",
       icon: "view",
       handler: () => handleViewSupplier(item),
     });
 
-    actions.push({
-      title: "Edit",
-      icon: "edit",
-      handler: () => handleAddSupplier(item),
-    });
+    if (user?.permissions?.can_manage_suppliers) {
+      actions.push({
+        title: "Edit",
+        icon: "edit",
+        handler: () => handleAddSupplier(item),
+      });
+    }
 
-    actions.push({
-      title: item.status === "active" ? "Deactivate" : "Activate",
-      icon: "check",
-      handler: () => handleToggleStatus(item),
-      classes: item.status === "active" ? "text-amber-600" : "text-emerald-600",
-    });
-
-    actions.push({
-      title: "Delete",
-      icon: "delete",
-      handler: () => handleDeleteSupplier(item.id),
-      classes: "text-danger",
-    });
+    if (user?.permissions?.can_manage_suppliers) {
+      actions.push({
+        title: item.status === "active" ? "Deactivate" : "Activate",
+        icon: "check",
+        handler: () => handleToggleStatus(item),
+        classes:
+          item.status === "active" ? "text-amber-600" : "text-emerald-600",
+      });
+    }
+    if (user?.permissions?.can_manage_suppliers) {
+      actions.push({
+        title: "Delete",
+        icon: "delete",
+        handler: () => handleDeleteSupplier(item.id),
+        classes: "text-danger",
+      });
+    }
 
     return actions;
   };
@@ -445,7 +463,9 @@ const ListSuppliers: React.FC = () => {
             onClick={handleRefresh}
             disabled={refreshing}
           >
-            <RefreshCw className={`w-4 h-4 mr-2 ${refreshing ? "animate-spin" : ""}`} />
+            <RefreshCw
+              className={`w-4 h-4 mr-2 ${refreshing ? "animate-spin" : ""}`}
+            />
             Refresh
           </Button>
           <Button onClick={() => handleAddSupplier()}>

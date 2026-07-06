@@ -69,6 +69,8 @@ const UserDetail = () => {
         { key: "can_edit_inventory", label: "Edit Inventory" },
         { key: "can_delete_inventory", label: "Delete Inventory" },
         { key: "can_build_assembly", label: "Build Assembly" },
+        { key: "can_adjust_stock", label: "Adjust Inventory" },
+        { key: "can_adjust_price", label: "Adjust Price" },
       ],
     },
     {
@@ -85,6 +87,8 @@ const UserDetail = () => {
       icon: <Settings className="w-4 h-4" />,
       permissions: [
         { key: "can_manage_users", label: "Manage Users" },
+        { key: "can_manage_customers", label: "Manage Customers" },
+        { key: "can_manage_suppliers", label: "Manage Suppliers" },
         { key: "can_view_reports", label: "View Reports" },
         { key: "can_manage_settings", label: "Manage Settings" },
         { key: "can_view_activity_logs", label: "View Activity Logs" },

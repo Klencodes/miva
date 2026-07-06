@@ -1,4 +1,4 @@
-import { Customer } from ".";
+import { Branch, Customer } from ".";
 import { InvItemType, InvItemUnitType, InvItemThreadType } from "./inventory";
 
 /** ==========================================================================================
@@ -8,6 +8,7 @@ import { InvItemType, InvItemUnitType, InvItemThreadType } from "./inventory";
 export interface Invoice {
   id: string;
   branch_id: string;
+  branch: Branch;
   number: string;
   date: string;
   due_date?: string;

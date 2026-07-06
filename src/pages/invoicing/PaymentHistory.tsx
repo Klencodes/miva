@@ -42,7 +42,7 @@ const PaymentHistory: React.FC<PaymentHistoryProps> = ({
   const status = getPaymentStatusDisplay();
 
   return (
-    <div className="bg-card border border-border rounded-lg overflow-hidden">
+    <div className="bg-card rounded-lg overflow-hidden">
       {/* Header */}
       <div 
         className="p-4 cursor-pointer hover:bg-background transition-colors flex justify-between items-center"
@@ -83,31 +83,31 @@ const PaymentHistory: React.FC<PaymentHistoryProps> = ({
                   <tr>
                     <th className="px-4 py-3 text-left text-sm font-medium text-text-light">Date</th>
                     <th className="px-4 py-3 text-left text-sm font-medium text-text-light">Method</th>
-                    <th className="px-4 py-3 text-right text-sm font-medium text-text-light">Branch</th>
+                    <th className="px-4 py-3 text-left text-sm font-medium text-text-light">Branch</th>
                     <th className="px-4 py-3 text-right text-sm font-medium text-text-light">Amount</th>
                     <th className="px-4 py-3 text-left text-sm font-medium text-text-light">Reference</th>
                     {/* <th className="px-4 py-3 text-center text-sm font-medium text-text-light">Action</th> */}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border">
+                <tbody className="divide-y ">
                   {payments.map((payment, index) => (
                     <tr key={payment.payment_id || index} className="hover:bg-background transition-colors">
-                      <td className="px-4 py-3 text-sm text-text">
+                      <td className="px-4 py-3 text-xs text-text-light">
                         {formatDate(payment.date, DateFormatEnums.DATE_TIME_SHORT)}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
                           {/* {getPaymentMethodIcon(payment.method)} */}
-                          <span className="text-sm text-text">{payment.method}</span>
+                          <span className="text-xs text-text-light">{payment.method}</span>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-sm text-text-light max-w-[150px] truncate">
+                      <td className="px-4 py-3 text-xs text-text-light max-w-[150px] truncate text-text-light">
                         {payment.bank_branch || '-'}
                       </td>
-                      <td className="px-4 py-3 text-sm text-right font-semibold text-emerald-600">
+                      <td className="px-4 py-3 text-xs text-right font-semibold text-text-light">
                         {invoice?.currency} {payment.amount.toFixed(2)}
                       </td>
-                      <td className="px-4 py-3 text-sm text-text-light">
+                      <td className="px-4 py-3 text-xs text-text-light">
                         {payment.reference || '-'}
                       </td>
                       

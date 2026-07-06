@@ -375,7 +375,7 @@ const Invoicing = () => {
       value: (item: Invoice) => item.number,
       type: 'column',
       bold: true,
-      link: (item: Invoice) => `/invoices/${item.id}`,
+      onClick: (item: Invoice) => onViewInvoice(item),
     },
     {
       header: 'CUSTOMER',
@@ -501,16 +501,24 @@ const Invoicing = () => {
       actions.push({
         title: 'Mark as Paid',
         icon: 'check',
-        handler: () => onMarkAsPaid(item.id || item.id),
+        handler: () => onMarkAsPaid(item.id),
         classes: 'text-emerald-600',
       });
     }
+    // if ((item.status === 'invoiced' || paymentStatus === 'Partial') && paymentStatus !== 'Paid') {
+    //   actions.push({
+    //     title: 'make Payment',
+    //     icon: 'check',
+    //     handler: () => onMarkAsPaid(item.id),
+    //     classes: 'text-emerald-600',
+    //   });
+    // }
 
     if (item.status !== 'cancelled' && item.status !== 'draft') {
       actions.push({
         title: 'Cancel Invoice',
         icon: 'delete',
-        handler: () => onCancelInvoice(item.id || item.id),
+        handler: () => onCancelInvoice(item.id),
         classes: 'text-danger',
       });
     }
@@ -519,7 +527,7 @@ const Invoicing = () => {
       actions.push({
         title: 'Delete',
         icon: 'delete',
-        handler: () => onDeleteInvoice(item.id || item.id),
+        handler: () => onDeleteInvoice(item.id),
         classes: 'text-danger',
       });
     }

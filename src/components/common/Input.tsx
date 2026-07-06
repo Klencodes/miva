@@ -861,7 +861,7 @@ const GroupedSelect: React.FC<{
     // Focus search input when opened
     setTimeout(() => {
       searchInputRef.current?.focus();
-    }, 100);
+    }, 800);
 
     const handler = (e: MouseEvent) => {
       if (

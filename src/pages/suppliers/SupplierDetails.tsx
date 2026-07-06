@@ -31,6 +31,7 @@ import { useModal } from "../../core/hooks/useModal";
 import { toast } from "sonner";
 import SupplierService from "../../core/services/supplier";
 import ConfirmModal from "../../components/common/ConfirmModal";
+import { useStore } from "../../core/contexts/StoreProvider";
 
 interface Order {
   id: string;
@@ -97,15 +98,14 @@ const ORDER_STATUS = {
   },
 };
 
-
 const StatCard: React.FC<{
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
   label: string;
   value: string | number;
   accent: string;
 }> = ({ icon, label, value, accent }) => (
   <div className="flex items-center gap-3 p-4  border border-border bg-background">
-    <div className={`p-2.5  ${accent}`}>{icon}</div>
+    {/* <div className={`p-2.5  ${accent}`}>{icon}</div> */}
     <div className="min-w-0">
       <p className="text-xs text-text-light truncate">{label}</p>
       <p className="text-lg font-bold text-text leading-tight truncate">
@@ -158,7 +158,7 @@ const SupplierDetails = () => {
   const [loading, setLoading] = useState(false);
   const { openModal } = useModal();
   const supplier = modalData?.supplier;
-
+  const { user } = useStore();
   const fetchSupplierData = useCallback(async () => {
     if (!supplier?.id) return;
     setOrderLoading(true);
@@ -299,29 +299,33 @@ const SupplierDetails = () => {
 
           {/* actions */}
           <div className="flex items-center gap-2 shrink-0">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleEdit}
-              className="flex items-center gap-1.5"
-            >
-              <Edit className="w-3.5 h-3.5" />
-              Edit
-            </Button>
-            <Button
-              variant="danger"
-              size="sm"
-              onClick={handleDelete}
-              disabled={loading}
-              className="flex items-center gap-1.5"
-            >
-              {loading ? (
-                <Loader className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Trash2 className="w-3.5 h-3.5" />
-              )}
-              Delete
-            </Button>
+            {user?.permissions?.can_manage_suppliers && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleEdit}
+                className="flex items-center gap-1.5"
+              >
+                <Edit className="w-3.5 h-3.5" />
+                Edit
+              </Button>
+            )}
+            {user?.permissions?.can_manage_suppliers && (
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={handleDelete}
+                disabled={loading}
+                className="flex items-center gap-1.5"
+              >
+                {loading ? (
+                  <Loader className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="w-3.5 h-3.5" />
+                )}
+                Delete
+              </Button>
+            )}
             <button
               onClick={() => modalRef?.close()}
               className="p-1.5 text-text-light hover:text-text hover:bg-background  transition-colors"

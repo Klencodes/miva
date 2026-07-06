@@ -39,9 +39,13 @@ export interface UserPermissions {
   can_delete_invoice: boolean;
   can_build_assembly: boolean;
   can_manage_users: boolean;
+  can_manage_customers: boolean;
+  can_manage_suppliers: boolean;
   can_view_reports: boolean;
   can_manage_settings: boolean;
   can_view_activity_logs: boolean;
+  can_adjust_stock: boolean;
+  can_adjust_price: boolean;
 }
 
 export interface ActivityLog {

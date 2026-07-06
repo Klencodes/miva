@@ -28,6 +28,7 @@ import {
   Truck,
   Users,
   Building2,
+  User,
 } from "lucide-react";
 import Switch from "../../components/common/Switch";
 import { useTheme } from "../../core/contexts/ThemeProvider";
@@ -43,6 +44,7 @@ import supplierServiceInstance from "../../core/services/supplier";
 import * as XLSX from 'xlsx';
 import { Branch } from "../../core/types";
 import entityService from "../../core/services/entity";
+import UserProfile from "./UserProfile";
 
 interface CompanySettings {
   name: string;
@@ -84,6 +86,12 @@ interface InvoiceSettings {
 }
 
 const TABS = [
+   {
+    id: "profile",
+    label: "Profile",
+    icon: User,
+    description: "Personal information & contact details",
+  },
   {
     id: "company",
     label: "Company",
@@ -258,9 +266,10 @@ const SettingsPage: React.FC = () => {
   const { entity, setEntity } = useStore();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [activeTab, setActiveTab] = useState("company");
+  const [activeTab, setActiveTab] = useState("profile");
   const [backupProgress, setBackupProgress] = useState(0);
   const [isBackingUp, setIsBackingUp] = useState(false);
+
   usePageTitle("Settings");
 
   // Backup selection state
@@ -884,6 +893,9 @@ const SettingsPage: React.FC = () => {
     </div>
   );
 
+  const renderProfileSettings = () => (
+    <UserProfile/>
+  );
   const renderTaxSettings = () => {
     const totalActive = [
       taxSettings.vat_enabled && taxSettings.vat,
@@ -1197,6 +1209,7 @@ const SettingsPage: React.FC = () => {
 
   const renderTabContent = () => {
     switch (activeTab) {
+      case "profile": return renderProfileSettings();
       case "company": return renderCompanySettings();
       case "tax":     return renderTaxSettings();
       case "invoice": return renderInvoiceSettings();
@@ -1243,7 +1256,7 @@ const SettingsPage: React.FC = () => {
         <div className="flex flex-col lg:flex-row gap-6">
 
           {/* Sidebar nav */}
-          <nav className="lg:w-56 shrink-0">
+          <nav className="lg:w-80 shrink-0">
             <div className="lg:sticky lg:top-6 space-y-1 bg-card border border-border p-2">
               {TABS.map((tab) => {
                 const Icon = tab.icon;

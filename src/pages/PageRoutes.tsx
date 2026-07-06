@@ -14,6 +14,7 @@ const Users = React.lazy(() => import("./team/Users"));
 const Notifications = React.lazy(() => import("./notifications/Notifications"));
 const ExpenseTracker = React.lazy(() => import("./expenses/ExpenseTracker"));
 const KnowledgeBase = React.lazy(() => import("./knowledgebase/KnowledgeBase"));
+const UserProfile = React.lazy(() => import("./settings/UserProfile"));
 
 export const PagesRoutes: React.FC = () => {
   return (
@@ -38,6 +39,7 @@ export const PagesRoutes: React.FC = () => {
       <Route path="/team" element={<Users />} />
 
       <Route path="/settings" element={<SettingsPage />} />
+      <Route path="/settings/profile" element={<UserProfile />} />
       <Route path="/knowledge-base" element={<KnowledgeBase />} />
       {/* Catch all route for protected pages */}
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

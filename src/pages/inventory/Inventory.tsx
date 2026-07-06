@@ -365,20 +365,25 @@ const Inventory = () => {
     const actions = [];
 
     // ── Adjust Stock ──────────────────────────────────────────────────────────
+       if (user?.permissions?.can_adjust_stock) {
+
     actions.push({
       title: "Adjust Stock",
       icon: "adjust",
       classes: "text-amber-600 hover:text-amber-800",
       handler: () => handleAdjustStock(item),
     });
-
+  }
     // ── Adjust Price ──────────────────────────────────────────────────────────
-    actions.push({
+    
+        if (user?.permissions?.can_adjust_price) {
+actions.push({
       title: "Adjust Price",
       icon: "price",
       classes: "text-blue-600 hover:text-blue-800",
       handler: () => handleAdjustPrice(item),
     });
+  }
 
     if (user?.permissions?.can_edit_inventory) {
       actions.push({

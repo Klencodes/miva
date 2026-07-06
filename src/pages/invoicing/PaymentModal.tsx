@@ -24,10 +24,10 @@ const PaymentModal = () => {
   const isFullPayment = amount >= remainingBalance;
 
   const paymentMethodOptions: SelectOption[] = [
-    { value: "Cash", label: "💵 Cash" },
-    { value: "MoMo", label: "📱 Mobile Money" },
-    { value: "Bank", label: "🏦 Bank Transfer" },
-    { value: "Credit", label: "📋 Credit" },
+    { value: "Cash", label: "Cash" },
+    { value: "MoMo", label: "Mobile Money" },
+    { value: "Bank", label: "Bank Transfer" },
+    { value: "Credit", label: "Credit" },
   ];
 
   const handleSubmit = async () => {
@@ -67,7 +67,7 @@ const PaymentModal = () => {
         });
         modalRef?.close({
           success: true,
-          data: response.results?.invoice,
+          invoice: response.results?.invoice,
           payment: response.results?.payment,
         });
       } else {

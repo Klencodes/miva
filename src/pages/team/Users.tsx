@@ -12,6 +12,7 @@ import UserService from "../../core/services/user";
 import { usePageTitle } from "../../core/hooks/usePageTitle";
 import { toast } from "sonner";
 import ConfirmModal from "../../components/common/ConfirmModal";
+import { useStore } from "../../core/contexts/StoreProvider";
 
 const Users = () => {
   const { openModal } = useModal();
@@ -26,15 +27,21 @@ const Users = () => {
   const [count, setCount] = useState(0);
   const [refreshKey, setRefreshKey] = useState(0);
   const LIMIT = 10;
-
+  const { user } = useStore();
   // ── Refs to always have latest values without re-creating fetch ────────────
   const searchRef = useRef(searchQuery);
   const filterStatusRef = useRef(filterStatus);
   const pageRef = useRef(page);
 
-  useEffect(() => { searchRef.current = searchQuery; }, [searchQuery]);
-  useEffect(() => { filterStatusRef.current = filterStatus; }, [filterStatus]);
-  useEffect(() => { pageRef.current = page; }, [page]);
+  useEffect(() => {
+    searchRef.current = searchQuery;
+  }, [searchQuery]);
+  useEffect(() => {
+    filterStatusRef.current = filterStatus;
+  }, [filterStatus]);
+  useEffect(() => {
+    pageRef.current = page;
+  }, [page]);
 
   // ── Helper functions ──────────────────────────────────────────────────────
   const getRoleColor = (role: string) => {
@@ -63,7 +70,7 @@ const Users = () => {
   const fetchUsers = useRef(async () => {
     try {
       setLoading(true);
-      
+
       const params: any = {
         page: pageRef.current,
         limit: LIMIT,
@@ -89,11 +96,15 @@ const Users = () => {
         setUsers(response.results || []);
         setCount(response.count || 0);
       } else {
-        toast.error("Error", { description: response.message || "Failed to load users" });
+        toast.error("Error", {
+          description: response.message || "Failed to load users",
+        });
       }
     } catch (error: any) {
       console.error("Error fetching users:", error);
-      toast.error("Error", { description: error.message || "Failed to load users" });
+      toast.error("Error", {
+        description: error.message || "Failed to load users",
+      });
     } finally {
       setLoading(false);
     }
@@ -107,7 +118,7 @@ const Users = () => {
 
   // ── Listen for refresh events ──────────────────────────────────────────────
   useEffect(() => {
-    const handleRefresh = () => setRefreshKey(prev => prev + 1);
+    const handleRefresh = () => setRefreshKey((prev) => prev + 1);
     eventService.onRefresh(handleRefresh);
     return () => eventService.offRefresh(handleRefresh);
   }, []);
@@ -129,8 +140,8 @@ const Users = () => {
 
   const handleSort = (sortValue: string) => {
     if (!sortValue) return;
-    const [field, direction] = sortValue.split('_');
-    const dir = direction as 'asc' | 'desc';
+    const [field, direction] = sortValue.split("_");
+    const dir = direction as "asc" | "desc";
 
     setUsers((prev) =>
       [...prev].sort((a, b) => {
@@ -145,17 +156,21 @@ const Users = () => {
             break;
           case "newest":
           case "created_at":
-            cmp = new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
+            cmp =
+              new Date(a.created_at || 0).getTime() -
+              new Date(b.created_at || 0).getTime();
             break;
           case "oldest":
-            cmp = new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+            cmp =
+              new Date(b.created_at || 0).getTime() -
+              new Date(a.created_at || 0).getTime();
             break;
           default:
             cmp = 0;
         }
 
         return dir === "asc" ? cmp : -cmp;
-      })
+      }),
     );
   };
 
@@ -174,7 +189,10 @@ const Users = () => {
     if (result?.action === "add" || result?.action === "edit") {
       fetchUsers();
       toast.success("Success", {
-        description: result?.action === "add" ? "User created successfully" : "User updated successfully",
+        description:
+          result?.action === "add"
+            ? "User created successfully"
+            : "User updated successfully",
       });
     }
   };
@@ -193,14 +211,14 @@ const Users = () => {
 
   const handleDeleteUser = async (user: IUser) => {
     const res = await openModal(ConfirmModal, {
-      data:{
+      data: {
         title: "Delete User",
-        message: `Are you sure you want to delete ${user?.name}? This action cannot be undone.`
-      }
-    })
+        message: `Are you sure you want to delete ${user?.name}? This action cannot be undone.`,
+      },
+    });
     if (res?.confirmed) {
       try {
-        const response = await UserService.delete(user.id);
+        const response = await UserService.permanentDelete(user.id);
         if (response.success) {
           toast.success("Success", {
             description: "User deleted successfully",
@@ -217,9 +235,12 @@ const Users = () => {
 
   const handleToggleActive = async (userId: string) => {
     try {
-      const user = users.find(u => u.id === userId);
+      const user = users.find((u) => u.id === userId);
       if (user) {
-        const response = await UserService.toggleActive(userId, !user.is_active);
+        const response = await UserService.toggleActive(
+          userId,
+          !user.is_active,
+        );
         if (response.success) {
           toast.success("Success", {
             description: `User ${user.is_active !== false ? "deactivated" : "activated"} successfully`,
@@ -253,7 +274,7 @@ const Users = () => {
                 {item.email}
               </div>
             </div>
-          </div>
+          </div>,
         ];
       },
       type: "column",
@@ -267,7 +288,7 @@ const Users = () => {
           <div className="flex items-center gap-2" key={item.id}>
             <Phone className="w-4 h-4 text-text-light" />
             {item.phone || "—"}
-          </div>
+          </div>,
         ];
       },
       type: "column",
@@ -283,7 +304,7 @@ const Users = () => {
             key={item.id}
           >
             {getRoleLabel(item.role)}
-          </span>
+          </span>,
         ];
       },
       type: "column",
@@ -307,7 +328,7 @@ const Users = () => {
                 Verified
               </span>
             )}
-          </div>
+          </div>,
         ];
       },
       type: "column",
@@ -322,7 +343,7 @@ const Users = () => {
             ) : (
               <span className="text-sm text-text-light">Never</span>
             )}
-          </div>
+          </div>,
         ];
       },
       type: "column",
@@ -338,26 +359,30 @@ const Users = () => {
       icon: "view",
       handler: () => handleViewUser(item),
     });
-
-    actions.push({
-      title: "Edit",
-      icon: "edit",
-      handler: () => handleAddUser(item),
-    });
-
-    actions.push({
-      title: item.is_active !== false ? "Deactivate" : "Activate",
-      icon: "check",
-      handler: () => handleToggleActive(item.id),
-      classes: item.is_active !== false ? "text-amber-600" : "text-emerald-600",
-    });
-
-    actions.push({
-      title: "Delete",
-      icon: "delete",
-      handler: () => handleDeleteUser(item),
-      classes: "text-danger",
-    });
+    if (user?.permissions?.can_manage_users) {
+      actions.push({
+        title: "Edit",
+        icon: "edit",
+        handler: () => handleAddUser(item),
+      });
+    }
+    if (user?.permissions?.can_manage_users) {
+      actions.push({
+        title: item.is_active !== false ? "Deactivate" : "Activate",
+        icon: "check",
+        handler: () => handleToggleActive(item.id),
+        classes:
+          item.is_active !== false ? "text-amber-600" : "text-emerald-600",
+      });
+    }
+    if (user?.permissions?.can_manage_users) {
+      actions.push({
+        title: "Delete",
+        icon: "delete",
+        handler: () => handleDeleteUser(item),
+        classes: "text-danger",
+      });
+    }
 
     return actions;
   };

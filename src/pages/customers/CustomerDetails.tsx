@@ -21,13 +21,15 @@ import { DateFormatEnums, formatDate } from "../../core/utils/date-format";
 import CustomerService from "../../core/services/customer";
 import { toast } from "sonner";
 import { Customer } from "../../core/types";
+import { useStore } from "../../core/contexts/StoreProvider";
 
 const CustomerDetail = () => {
   const { modalData, modalRef } = useModal();
   const navigate = useNavigate();
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const entity = modalData?.entity
+  const entity = modalData?.entity;
+  const { user } = useStore();
   // Initialize customer from modal data
   useEffect(() => {
     if (modalData?.customer) {
@@ -42,14 +44,16 @@ const CustomerDetail = () => {
     try {
       setRefreshing(true);
       const response = await CustomerService.getById(customer.id);
-      
+
       if (response.success && response.results?.customer) {
         setCustomer(response.results.customer);
-        toast.success('Success', { description: 'Customer data refreshed' });
+        toast.success("Success", { description: "Customer data refreshed" });
       }
     } catch (error: any) {
-      console.error('Error refreshing customer data:', error);
-      toast.error('Error', { description: error.message || 'Failed to refresh customer data' });
+      console.error("Error refreshing customer data:", error);
+      toast.error("Error", {
+        description: error.message || "Failed to refresh customer data",
+      });
     } finally {
       setRefreshing(false);
     }
@@ -74,15 +78,15 @@ const CustomerDetail = () => {
 
   const handleCreateInvoice = () => {
     modalRef?.close();
-    navigate(`/invoices/create`, { 
-      state: { 
+    navigate(`/invoices/create`, {
+      state: {
         customer: {
           name: customer.name,
           email: customer.email,
           phone: customer.phone,
           address: customer.address,
-        }
-      } 
+        },
+      },
     });
   };
 
@@ -106,16 +110,20 @@ const CustomerDetail = () => {
             className="p-2 hover:bg-background rounded-lg transition-colors disabled:opacity-50"
             title="Refresh customer data"
           >
-            <RefreshCw className={`w-4 h-4 text-text-light ${refreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw
+              className={`w-4 h-4 text-text-light ${refreshing ? "animate-spin" : ""}`}
+            />
           </button>
-          <Button
-            onClick={handleEdit}
-            className="flex items-center gap-2"
-            size="sm"
-          >
-            <Edit className="w-4 h-4" />
-            Edit
-          </Button>
+          {user?.permissions?.can_manage_customers && (
+            <Button
+              onClick={handleEdit}
+              className="flex items-center gap-2"
+              size="sm"
+            >
+              <Edit className="w-4 h-4" />
+              Edit
+            </Button>
+          )}
           <button
             onClick={() => modalRef?.close()}
             className="p-2 hover:bg-background rounded-lg transition-colors"
@@ -140,7 +148,8 @@ const CustomerDetail = () => {
           </span>
           <span className="text-sm text-text-light flex items-center gap-1">
             <Calendar className="w-3 h-3" />
-            Joined: {formatDate(customer.created_at, DateFormatEnums.DATE_TIME_SHORT)}
+            Joined:{" "}
+            {formatDate(customer.created_at, DateFormatEnums.DATE_TIME_SHORT)}
           </span>
           {customer.total_invoices !== undefined && (
             <span className="text-sm text-text-light flex items-center gap-1">
@@ -151,7 +160,8 @@ const CustomerDetail = () => {
           {customer.total_spent !== undefined && customer.total_spent > 0 && (
             <span className="text-sm text-text-light flex items-center gap-1">
               <CreditCard className="w-3 h-3" />
-              Total Spent: {entity?.currency || "GHC"} {customer.total_spent?.toFixed(2) || '0.00'}
+              Total Spent: {entity?.currency || "GHC"}{" "}
+              {customer.total_spent?.toFixed(2) || "0.00"}
             </span>
           )}
         </div>
@@ -171,7 +181,9 @@ const CustomerDetail = () => {
               <Mail className="w-4 h-4" />
               <span className="text-sm font-medium">Email</span>
             </div>
-            <p className="text-text font-medium">{customer.email || 'Not provided'}</p>
+            <p className="text-text font-medium">
+              {customer.email || "Not provided"}
+            </p>
           </div>
 
           <div className="bg-background p-4 rounded-lg border border-border">
@@ -179,7 +191,9 @@ const CustomerDetail = () => {
               <Phone className="w-4 h-4" />
               <span className="text-sm font-medium">Phone</span>
             </div>
-            <p className="text-text font-medium">{customer.phone || 'Not provided'}</p>
+            <p className="text-text font-medium">
+              {customer.phone || "Not provided"}
+            </p>
           </div>
 
           <div className="bg-background p-4 rounded-lg border border-border">
@@ -194,7 +208,8 @@ const CustomerDetail = () => {
             </p>
             {customer.total_balance !== undefined && (
               <p className="text-sm text-text-light mt-1">
-                Outstanding: {entity?.currency || "GHC"} {customer.total_balance?.toFixed(2) || '0.00'}
+                Outstanding: {entity?.currency || "GHC"}{" "}
+                {customer.total_balance?.toFixed(2) || "0.00"}
               </p>
             )}
           </div>
@@ -224,7 +239,9 @@ const CustomerDetail = () => {
         {customer.notes && (
           <div className="bg-background p-4 rounded-lg border border-border">
             <h3 className="font-semibold text-text mb-2">Notes</h3>
-            <p className="text-text-light whitespace-pre-wrap">{customer.notes}</p>
+            <p className="text-text-light whitespace-pre-wrap">
+              {customer.notes}
+            </p>
           </div>
         )}
 
@@ -253,18 +270,27 @@ const CustomerDetail = () => {
                   <div>
                     <p className="font-medium text-text">{invoice.number}</p>
                     <p className="text-xs text-text-light">
-                      {formatDate(invoice.created_at, DateFormatEnums.SHORT_DATE)}
+                      {formatDate(
+                        invoice.created_at,
+                        DateFormatEnums.SHORT_DATE,
+                      )}
                     </p>
                   </div>
                   <div className="text-right">
-                    <p className="font-semibold text-text">{invoice?.currency || "GHC"} {invoice.total.toFixed(2)}</p>
+                    <p className="font-semibold text-text">
+                      {invoice?.currency || "GHC"} {invoice.total.toFixed(2)}
+                    </p>
                     <span
                       className={`text-xs px-2 py-0.5 rounded-full ${
-                        invoice.status === 'paid' ? 'bg-success-10 text-success' :
-                        invoice.status === 'invoiced' ? 'bg-primary-10 text-primary' :
-                        invoice.status === 'partially' ? 'bg-info-10 text-info' :
-                        invoice.status === 'overdue' ? 'bg-danger-10 text-danger' :
-                        'bg-card text-text'
+                        invoice.status === "paid"
+                          ? "bg-success-10 text-success"
+                          : invoice.status === "invoiced"
+                            ? "bg-primary-10 text-primary"
+                            : invoice.status === "partially"
+                              ? "bg-info-10 text-info"
+                              : invoice.status === "overdue"
+                                ? "bg-danger-10 text-danger"
+                                : "bg-card text-text"
                       }`}
                     >
                       {invoice.status}

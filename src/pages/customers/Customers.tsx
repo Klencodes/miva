@@ -1,10 +1,5 @@
 import { useState, useCallback, useEffect } from "react";
-import {
-  Plus,
-  Mail,
-  Phone,
-  MapPin,
-} from "lucide-react";
+import { Plus, Mail, Phone, MapPin } from "lucide-react";
 import { Button, DataTable } from "../../components/common";
 import { useModal } from "../../core/hooks/useModal";
 import { eventService } from "../../core/services/events";
@@ -20,7 +15,7 @@ import { useStore } from "../../core/contexts/StoreProvider";
 const Customers = () => {
   const { openModal } = useModal();
   usePageTitle("Customers");
-  const { entity } = useStore();
+  const { entity, user } = useStore();
   // State management
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(false);
@@ -35,7 +30,7 @@ const Customers = () => {
   const fetchCustomers = useCallback(async () => {
     try {
       setLoading(true);
-      
+
       // Build query params
       const params: any = {
         page,
@@ -77,17 +72,21 @@ const Customers = () => {
       }
 
       const response = await CustomerService.getCustomers(params);
-      
+
       if (response.success) {
         const customerData = response.results || [];
         setCustomers(customerData);
         setCount(response.count || 0);
       } else {
-        toast.error('Error', { description: response.message || 'Failed to load customers' });
+        toast.error("Error", {
+          description: response.message || "Failed to load customers",
+        });
       }
     } catch (error: any) {
-      console.error('Error fetching customers:', error);
-      toast.error('Error', { description: error.message || 'Failed to load customers' });
+      console.error("Error fetching customers:", error);
+      toast.error("Error", {
+        description: error.message || "Failed to load customers",
+      });
     } finally {
       setLoading(false);
     }
@@ -96,7 +95,7 @@ const Customers = () => {
   // Listen for refresh events
   useEffect(() => {
     const handleRefresh = () => {
-      setRefreshKey(prev => prev + 1);
+      setRefreshKey((prev) => prev + 1);
       fetchCustomers();
     };
 
@@ -154,48 +153,63 @@ const Customers = () => {
     }
   };
 
-  const handleDeleteCustomer = useCallback(async (customerId: string) => {
-
-      const res = await openModal(ConfirmModal,{
-          data: {
-            title: "Delete Customer",
-            message: "Are you sure you want to delete this customer? This action cannot be undone."
+  const handleDeleteCustomer = useCallback(
+    async (customerId: string) => {
+      const res = await openModal(ConfirmModal, {
+        data: {
+          title: "Delete Customer",
+          message:
+            "Are you sure you want to delete this customer? This action cannot be undone.",
+        },
+      });
+      if (res?.confirmed) {
+        try {
+          const response = await CustomerService.delete(customerId);
+          if (response.success) {
+            toast.success("Success", {
+              description: response.message || "Customer deleted successfully",
+            });
+            fetchCustomers();
           }
-      })
-    if (res?.confirmed) {
+        } catch (error: any) {
+          console.error("Error deleting customer:", error);
+          toast.error("Error", {
+            description: error.message || "Failed to delete customer",
+          });
+        }
+      }
+      //esline-disable-next-line
+    },
+    [fetchCustomers, openModal],
+  );
+
+  const handleToggleActive = useCallback(
+    async (customerId: string) => {
+      const customer = customers.find((c) => c.id === customerId);
+      if (!customer) return;
+
       try {
-        const response = await CustomerService.delete(customerId);
+        const newStatus = customer.is_active === false ? true : false;
+        const response = await CustomerService.toggleActive(
+          customerId,
+          newStatus,
+        );
+
         if (response.success) {
-          toast.success('Success', { description: response.message || 'Customer deleted successfully' });
+          toast.success("Success", {
+            description: `Customer ${newStatus ? "activated" : "deactivated"} successfully`,
+          });
           fetchCustomers();
         }
       } catch (error: any) {
-        console.error('Error deleting customer:', error);
-        toast.error('Error', { description: error.message || 'Failed to delete customer' });
-      }
-    }
-    //esline-disable-next-line
-  }, [fetchCustomers, openModal]);
-
-  const handleToggleActive = useCallback(async (customerId: string) => {
-    const customer = customers.find(c => c.id === customerId);
-    if (!customer) return;
-
-    try {
-      const newStatus = customer.is_active === false ? true : false;
-      const response = await CustomerService.toggleActive(customerId, newStatus);
-      
-      if (response.success) {
-        toast.success('Success', { 
-          description: `Customer ${newStatus ? 'activated' : 'deactivated'} successfully` 
+        console.error("Error toggling customer status:", error);
+        toast.error("Error", {
+          description: error.message || "Failed to update customer status",
         });
-        fetchCustomers();
       }
-    } catch (error: any) {
-      console.error('Error toggling customer status:', error);
-      toast.error('Error', { description: error.message || 'Failed to update customer status' });
-    }
-  }, [customers, fetchCustomers]);
+    },
+    [customers, fetchCustomers],
+  );
 
   const handleSearch = useCallback((term: string) => {
     setSearchTerm(term);
@@ -229,7 +243,7 @@ const Customers = () => {
             <div className="font-medium text-text">{item.name}</div>
             <div className="text-xs text-text-light flex items-center gap-2">
               <Mail className="w-3 h-3" />
-              {item.email || 'No email'}
+              {item.email || "No email"}
             </div>
           </div>
         </div>
@@ -245,7 +259,7 @@ const Customers = () => {
       value: (item: Customer) => (
         <div className="flex items-center gap-2">
           <Phone className="w-4 h-4 text-text-light" />
-          {item.phone || '-'}
+          {item.phone || "-"}
         </div>
       ),
       type: "column" as const,
@@ -254,8 +268,12 @@ const Customers = () => {
       header: "Balance",
       value: (item: Customer) => (
         <div className="font-medium">
-          <span className={(item.balance ?? 0) > 0 ? 'text-amber-600' : 'text-emerald-600'}>
-            GHS {item.balance?.toFixed(2) || '0.00'}
+          <span
+            className={
+              (item.balance ?? 0) > 0 ? "text-amber-600" : "text-emerald-600"
+            }
+          >
+            GHS {item.balance?.toFixed(2) || "0.00"}
           </span>
         </div>
       ),
@@ -266,7 +284,7 @@ const Customers = () => {
       value: (item: Customer) => (
         <div className="flex items-start gap-2">
           <MapPin className="w-4 h-4 text-text-light mt-0.5" />
-          <span className="text-sm">{item.address || '-'}</span>
+          <span className="text-sm">{item.address || "-"}</span>
         </div>
       ),
       type: "column" as const,
@@ -303,28 +321,30 @@ const Customers = () => {
         icon: "view",
         handler: () => handleViewCustomer(item),
       });
-
-      actions.push({
-        title: "Edit",
-        icon: "edit",
-        handler: () => handleAddCustomer(item),
-      });
-
-      actions.push({
-        title: item.is_active !== false ? "Deactivate" : "Activate",
-        icon: "check",
-        handler: () => handleToggleActive(item.id || ""),
-        classes:
-          item.is_active !== false ? "text-amber-600" : "text-emerald-600",
-      });
-
-      actions.push({
-        title: "Delete",
-        icon: "delete",
-        handler: () => handleDeleteCustomer(item.id || ""),
-        classes: "text-danger",
-      });
-
+      if (user?.permissions?.can_manage_customers) {
+        actions.push({
+          title: "Edit",
+          icon: "edit",
+          handler: () => handleAddCustomer(item),
+        });
+      }
+      if (user?.permissions?.can_manage_customers) {
+        actions.push({
+          title: item.is_active !== false ? "Deactivate" : "Activate",
+          icon: "check",
+          handler: () => handleToggleActive(item.id || ""),
+          classes:
+            item.is_active !== false ? "text-amber-600" : "text-emerald-600",
+        });
+      }
+      if (user?.permissions?.can_manage_customers) {
+        actions.push({
+          title: "Delete",
+          icon: "delete",
+          handler: () => handleDeleteCustomer(item.id || ""),
+          classes: "text-danger",
+        });
+      }
       return actions;
     },
     [
@@ -332,6 +352,7 @@ const Customers = () => {
       handleAddCustomer,
       handleToggleActive,
       handleDeleteCustomer,
+      user?.permissions?.can_manage_customers
     ],
   );
 
@@ -343,9 +364,11 @@ const Customers = () => {
           <p className="text-text-light text-sm">
             Manage your customer database
           </p>
-
         </div>
-        <Button onClick={() => handleAddCustomer()} className="flex items-center gap-2">
+        <Button
+          onClick={() => handleAddCustomer()}
+          className="flex items-center gap-2"
+        >
           <Plus className="w-5 h-5" />
           Add Customer
         </Button>

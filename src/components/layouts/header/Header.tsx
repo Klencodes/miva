@@ -1,7 +1,5 @@
-// components/Header.tsx
-import { Bell, InfoIcon, Menu, Moon, SunDimIcon } from "lucide-react";
+import { HelpCircle, Menu } from "lucide-react";
 import React, { useEffect, useState } from "react";
-import { useTheme } from "../../../core/contexts/ThemeProvider";
 import { useNavigate } from "react-router-dom";
 import { useStore } from "../../../core/contexts/StoreProvider";
 import UserService from "../../../core/services/user";
@@ -17,7 +15,6 @@ interface HeaderProps {
 
 // ─── Header Component ─────────────────────────────────────────────────────────
 const Header: React.FC<HeaderProps> = ({ sidebarOpen, onToggleSidebar }) => {
-  const { toggleTheme, isDark } = useTheme();
   const [online, setOnline] = useState<boolean>(true);
   const navigate = useNavigate();
   
@@ -159,13 +156,9 @@ const Header: React.FC<HeaderProps> = ({ sidebarOpen, onToggleSidebar }) => {
           user={user}
           entity={entity}
           branch={branch}
-          setEntity={setEntity}
           setBranch={setBranch}
-          storeEntities={localEntities}
-          setStoreEntities={setLocalEntities}
           displayEntities={displayEntities}
           loading={loading}
-          onOpen={fetchEntities}
           onSelectEntity={handleSelectEntity}
         />
       </div>
@@ -178,30 +171,7 @@ const Header: React.FC<HeaderProps> = ({ sidebarOpen, onToggleSidebar }) => {
           onClick={() => navigate("/knowledge-base")}
           className="p-2 hover:bg-white/[0.05] rounded-lg transition-colors"
         >
-          <InfoIcon size={19} />
-        </button>
-
-        {/* Theme toggle */}
-        <button
-          onClick={() => toggleTheme()}
-          aria-label="Toggle theme"
-          className="p-2 hover:bg-white/[0.05] rounded-lg transition-colors"
-        >
-          {isDark ? <SunDimIcon size={20} /> : <Moon size={20} />}
-        </button>
-
-        {/* Notifications */}
-        <button 
-          aria-label="Notifications" 
-          className="relative p-2 hover:bg-white/[0.05] rounded-lg transition-colors" 
-          onClick={() => navigate("/notifications")}
-        >
-          <Bell size={20} />
-          <span
-            className="absolute -top-1 right-0 w-[7px] h-[7px] rounded-full
-              bg-danger border-[1.5px] border-danger"
-            aria-hidden="true"
-          />
+          <HelpCircle size={22} />
         </button>
 
         {/* Divider */}
@@ -209,6 +179,7 @@ const Header: React.FC<HeaderProps> = ({ sidebarOpen, onToggleSidebar }) => {
 
         {/* User avatar */}
         <button
+        onClick={() => navigate("/settings?tab=profile")}
           aria-label="Open user menu"
           className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0
             bg-gradient-to-br from-sky-400 to-indigo-400

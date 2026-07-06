@@ -47,7 +47,7 @@ const initialFormState: BranchForm = {
 const URL_PATTERN = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*\/?$/i;
 const PHONE_PATTERN = /^[0-9+\-\s()]+$/;
 
-const CreateBranchModal = () => {
+const AddEditBranchModal = () => {
   const { modalRef, modalData } = useModal();
   const editingBranch = modalData?.branch as Branch | null;
   const isEditing = !!editingBranch;
@@ -253,8 +253,7 @@ const CreateBranchModal = () => {
   }
 
   return (
-    <div className="w-full max-w-[600px]">
-      <div className="relative bg-card border border-border rounded-xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div className="relative bg-card border border-border h-full overflow-hidden flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border flex-shrink-0">
           <div>
@@ -282,47 +281,25 @@ const CreateBranchModal = () => {
             <div className="space-y-5">
               {/* Parent Organisation Selector */}
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-text-light">
-                  Organisation <span className="text-rose-400">*</span>
-                </label>
-                <div className="relative">
-                  <select
-                    value={form.entity_id}
-                    onChange={(e) => handleChange("entity_id")(e.target.value)}
-                    className={[
-                      "w-full px-3 py-2.5 rounded-lg bg-card border",
-                      "text-text-light text-sm appearance-none",
-                      "focus:outline-none focus:ring-2 focus:ring-primary/60",
-                      "transition-colors duration-200",
-                      errors.entity_id ? "border-rose-400" : "border-border",
-                      loadingOrgs || isEditing ? "opacity-50 cursor-not-allowed" : "",
-                    ].join(" ")}
-                    disabled={loadingOrgs || isEditing}
-                  >
-                    <option value="">Select an organisation</option>
-                    {organisations.map((org) => (
-                      <option key={org.id} value={org.id}>
-                        {org.name}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-                    {loadingOrgs ? (
-                      <Loader2 size={16} className="animate-spin text-text-light/40" />
-                    ) : (
-                      <Building2 size={16} className="text-text-light/40" />
-                    )}
-                  </div>
-                </div>
-                {errors.entity_id && (
-                  <p className="text-xs text-rose-400 mt-1">{errors.entity_id}</p>
-                )}
+              <Input
+                type="select"
+                label="Organisation"
+                value={form.entity_id}
+                onChange={(e) => handleChange("entity_id")(e.target.value)}
+                error={errors.entity_id}
+                suffixIcon={loadingOrgs ?  <Loader2 size={16} className="animate-spin text-text-light" /> : <Building2 size={16} className="text-text-light" />}
+                disabled={isEditing}
+                 selectOptions={organisations.map((org) => (
+                   { value: org.id, label: org.name }
+                 ))}
+              />
                 {selectedOrgName && (
                   <p className="text-xs text-text-light/50 mt-1">
                     {isEditing ? "Editing branch in:" : "Adding branch to:"} <span className="text-text-light font-medium">{selectedOrgName}</span>
                   </p>
                 )}
               </div>
+              
 
               {/* Branch Type Indicator */}
               {form.is_headquarters && (
@@ -464,8 +441,7 @@ const CreateBranchModal = () => {
           </div>
         </div>
       </div>
-    </div>
   );
 };
 
-export default CreateBranchModal;
+export default AddEditBranchModal;

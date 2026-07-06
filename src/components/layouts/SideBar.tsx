@@ -212,7 +212,7 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isMobile }) => {
       return {
         ...group,
         items: group.items.filter((item) => {
-          if (item.id === "dashboard" || item.id === "teams" || item.id === "expenses") {
+          if (item.id === "dashboard" || item.id === "teams" || item.id === "expenses" || item.id === "settings") {
             return hasDashboardAccess;
           }
           return true;

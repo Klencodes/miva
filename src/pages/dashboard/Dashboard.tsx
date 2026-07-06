@@ -404,7 +404,7 @@ const Dashboard: React.FC = () => {
         </div>
 
         {entity?.id !== "ALL_ENTITIES" && (
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-primary-5 rounded-full w-fit">
+          <div className="flex items-center w-fit">
             <Button variant="ghost" onClick={() => viewOrgsOverview()}>
               View All Organisation Overview
             </Button>

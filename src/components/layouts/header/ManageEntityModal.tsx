@@ -96,23 +96,23 @@ const OrganisationCard: React.FC<{
 
   return (
     <div
-      className={`rounded-2xl border transition-all duration-300 overflow-hidden ${
+      className={`border transition-all duration-300 overflow-hidden ${
         isSelected
-          ? "border-primary/40 shadow-lg shadow-primary/5 ring-1 ring-primary/20"
-          : "border-border hover:border-border/80 hover:shadow-md"
+          ? "border-primary"
+          : "border-border hover:border-border hover:shadow-md"
       }`}
     >
       {/* Header */}
       <div
         className={`flex items-center gap-3 px-4 py-3.5 cursor-pointer transition-colors ${
-          isSelected ? "bg-primary/[0.03]" : "hover:bg-white/[0.02]"
+          isSelected ? "bg-primary-5" : "hover:bg-card"
         }`}
         onClick={onSelect}
       >
         {/* Expand button */}
         <button
           onClick={(e) => { e.stopPropagation(); onToggle(); }}
-          className="p-1 rounded-lg hover:bg-white/5 transition-colors text-text-light/40 hover:text-text-light"
+          className="p-1"
         >
           <ChevronRight
             size={16}
@@ -326,7 +326,7 @@ const OrganisationCard: React.FC<{
 };
 
 // --- Main Modal ---
-const OrganisationManagementModal = () => {
+const ManageEntityModal = () => {
   const { modalData, modalRef } = useModal();
   const { setEntity, entity: currentEntity } = useStore();
   const [organisations, setOrganisations] = useState<OrganisationWithBranches[]>([]);
@@ -337,7 +337,7 @@ const OrganisationManagementModal = () => {
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
-  const currentSelectedId = currentEntity?.id || modalData?.currentEntity?.id || null;
+  const currentSelectedId = modalData?.currentEntity?.id || currentEntity?.id || null;
 
   const organizationGroups = useMemo((): OrgGroup[] => {
     return organisations.map((org) => ({
@@ -496,13 +496,13 @@ const OrganisationManagementModal = () => {
         </div>
 
         {/* Actions Bar */}
-        <div className="px-6 py-3.5 border-b border-border flex items-center gap-3 flex-shrink-0 bg-white/[0.015]">
+        <div className="px-4 py-3.5 border-b border-border flex items-center gap-3 flex-shrink-0">
           <div className="flex-1 relative">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-light/35 pointer-events-none" />
             <Input
               placeholder="Search organisations or locations…"
               value={searchTerm}
               onChange={setSearchTerm}
+              prefixIcon={<Search size={15}/>}
             />
           </div>
           <Button
@@ -592,4 +592,4 @@ const OrganisationManagementModal = () => {
   );
 };
 
-export default OrganisationManagementModal;
+export default ManageEntityModal;

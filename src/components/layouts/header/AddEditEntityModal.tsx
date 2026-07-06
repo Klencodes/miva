@@ -1,4 +1,4 @@
-import { Building, Mail, Phone, Globe, CreditCard, FileText, MapPin, Hash } from "lucide-react";
+import { Building, Mail, Phone, Globe, CreditCard, FileText, MapPin, Hash, X } from "lucide-react";
 import React, { useState, useCallback, useEffect } from "react";
 import { toast } from "sonner";
 import { useStore } from "../../../core/contexts/StoreProvider";
@@ -40,7 +40,7 @@ const initialFormState: OrganisationProfileForm = {
 const URL_PATTERN = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*\/?$/i;
 const PHONE_PATTERN = /^[0-9+\-\s()]+$/;
 
-const CreateOrganisationModal: React.FC = () => {
+const AddEditEntityModal: React.FC = () => {
   const { modalRef, modalData } = useModal();
   const { setEntity, setStoreEntities, storeEntities } = useStore();
   const editingOrganisation = modalData as any;
@@ -303,13 +303,7 @@ const CreateOrganisationModal: React.FC = () => {
   const isFormValid = Object.keys(validate(form)).length === 0;
 
   return (
-    <div className="w-full max-w-[900px] mx-auto">
-      <div
-        className={[
-          "relative overflow-hidden",
-          "bg-card border border-border rounded-xl",
-          "flex flex-col max-h-[90vh]",
-        ].join(" ")}
+      <div className={[ "h-full relative overflow-hidden", "bg-card", "flex flex-col", ].join(" ")}
       >
         {/* Top gradient bar */}
         <div
@@ -321,18 +315,29 @@ const CreateOrganisationModal: React.FC = () => {
         />
 
         {/* Header */}
-        <div className="flex flex-col items-center gap-2.5 px-6 pt-8 pb-6 flex-shrink-0">
-          <img src="/logo.png" width={250} height={90} alt="MIVA Prestige Ent" />
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-card backdrop-blur-sm border border-border">
-            <div className="w-2 h-2 bg-primary rounded-full animate-pulse"></div>
-            <span className="text-sm font-medium text-text-light">
-              {isEditing ? "Edit Organisation" : "Business Profile Setup"}
-            </span>
+
+        <div className="flex items-center justify-between px-6 py-4 mb-6 border-b border-border flex-shrink-0">
+          <div>
+            <h2 className="text-lg font-semibold text-text-light">
+               {isEditing ? "Edit Organisation" : "Business Profile Setup"}
+            </h2>
+            <p className="text-sm text-text-light/60">
+              {isEditing 
+                ? `Update ${editingOrganisation?.name || 'Organisation'} details` 
+                : "Create a new organisation"}
+            </p>
           </div>
+          <button
+            onClick={() => modalRef?.close()}
+            className="p-1 rounded-lg transition-colors"
+            disabled={loading}
+          >
+            <X size={20} className="text-text-light" />
+          </button>
         </div>
 
         {/* Scrollable Form Content */}
-        <div className="flex-1 overflow-y-auto px-6">
+        <div className="flex-1 overflow-y-auto px-6 pt-2">
           <form  noValidate id="organisation-form">
             {/* Two Column Layout */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pb-6">
@@ -494,9 +499,7 @@ const CreateOrganisationModal: React.FC = () => {
         {/* Footer with Buttons - Pinned to bottom */}
         <div className="border-t border-border px-6 py-4 flex-shrink-0 bg-card">
           <div className="flex items-center justify-between">
-            <p className="text-[11px] text-text-light/50">
-              MIVA Prestige Ent - Hydraulic Management System
-            </p>
+           <div className=""></div>
             <div className="flex items-center gap-3">
               <Button
                 type="button"
@@ -520,8 +523,7 @@ const CreateOrganisationModal: React.FC = () => {
           </div>
         </div>
       </div>
-    </div>
   );
 };
 
-export default CreateOrganisationModal;
+export default AddEditEntityModal;
