@@ -67,7 +67,7 @@ function validate(form: CreateAdminForm): CreateAdminErrors {
 const CreateAdmin: React.FC = () => {
   const navigate = useNavigate();
   const { checkAdminExists, setUser } = useStore();
-  usePageTitle("Create Admin Account")
+  usePageTitle("Create Admin Account");
   const [form, setForm] = useState<CreateAdminForm>({
     first_name: "",
     last_name: "",
@@ -120,7 +120,7 @@ const CreateAdmin: React.FC = () => {
           role: userData.role as UserRole,
           last_login: userData?.last_login || "",
           permissions: userData?.permissions as UserPermissions,
-          name: `${userData?.first_name} ${userData?.last_name}`
+          name: `${userData?.first_name} ${userData?.last_name}`,
         };
 
         // ✅ Step 1: Persist to localStorage
@@ -139,7 +139,6 @@ const CreateAdmin: React.FC = () => {
       } else {
         setSubmitError("Invalid email or password.");
       }
-      
     } catch (err: any) {
       console.error("Error creating admin:", err);
       const errorMessage =
@@ -317,11 +316,17 @@ const CreateAdmin: React.FC = () => {
             fullWidth
             loading={isLoading}
           >
-
-              Create Admin Account
-            
+            Create Admin Account
           </Button>
         </form>
+        <div className="mt-6 text-right">
+          <a
+            className="cursor-pointer text-primary text-sm"
+            onClick={() => navigate("/login")}
+          >
+            Login
+          </a>
+        </div>
 
         <p className="mt-5 text-center text-[11.5px] text-text-light leading-relaxed">
           MIVA Prestige Ent - Hydraulic Management System

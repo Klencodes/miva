@@ -275,7 +275,8 @@ const InvoiceDetails = () => {
         toast.success("Success", {
           description: `Invoice ${invoice.number} duplicated successfully`,
         });
-        navigate(`/invoices/${response.results.invoice.id}`);
+        const duplicatedInvoice = response.results.invoice || response.results;
+        navigate(`/invoices/${duplicatedInvoice.id}`);
       }
     } catch (error: any) {
       console.error("Error duplicating invoice:", error);
@@ -321,7 +322,7 @@ const InvoiceDetails = () => {
         }
         const response = await InvoiceService.getByUuid(invoice.id);
         if (response.success && response.results) {
-          setInvoice(response.results);
+          setInvoice(response.results.invoice || response.results);
           toast.success("Success", {
             description: "Payment added successfully",
           });

@@ -309,8 +309,8 @@ const CreateInvoice = () => {
         try {
           setLoading(true);
           const response = await InvoiceService.getByUuid(id);
-          if (response.success && response.results?.invoice) {
-            const invoice = response.results.invoice;
+          if (response.success && response.results) {
+            const invoice = response.results.invoice || response.results;
             setIsEditing(true);
             setInvoiceUuid(invoice.id);
             setInvoiceNumber(invoice.number);
@@ -563,10 +563,14 @@ const CreateInvoice = () => {
         })),
         discount_type: discountType,
         discount_rate: discountRate,
-        vat: taxRates.vat_enabled ? taxRates.vat : 0,
-        nhil: taxRates.nhil_enabled ? taxRates.nhil : 0,
-        getfund: taxRates.getfund_enabled ? taxRates.getfund : 0,
-        covid_levy: taxRates.covid_levy_enabled ? taxRates.covid_levy : 0,
+        vat_enabled: taxRates.vat_enabled,
+        vat_rate: taxRates.vat_enabled ? taxRates.vat : 0,
+        nhil_enabled: taxRates.nhil_enabled,
+        nhil_rate: taxRates.nhil_enabled ? taxRates.nhil : 0,
+        getfund_enabled: taxRates.getfund_enabled,
+        getfund_rate: taxRates.getfund_enabled ? taxRates.getfund : 0,
+        covid_levy_enabled: taxRates.covid_levy_enabled,
+        covid_levy_rate: taxRates.covid_levy_enabled ? taxRates.covid_levy : 0,
         notes: notes || undefined,
         terms: terms || "Due on Receipt",
         currency: entity?.currency,

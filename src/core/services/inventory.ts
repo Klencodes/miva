@@ -32,7 +32,14 @@ const inventoryService = {
     const empty = { total_value: 0, total_price: 0, total_items: 0, total_quantity: 0 };
     try {
       const r = await inventoryService.getStats();
-      return r.success && r.results?.totals ? { ...empty, ...r.results.totals } : empty;
+      return r.success && r.results
+        ? {
+            total_value: Number(r.results.total_value || 0),
+            total_price: Number(r.results.avg_price || 0),
+            total_items: Number(r.results.total_items || 0),
+            total_quantity: Number(r.results.total_quantity || 0),
+          }
+        : empty;
     } catch { return empty; }
   },
   export: (): Promise<Blob> => api.get('/inventory/export', { responseType: 'blob' }),

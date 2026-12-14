@@ -515,8 +515,10 @@ const AddEditInventory: React.FC = () => {
     try {
       const response = await InventoryService.bulkCreate(bulkItems);
       if (response.success) {
-        toast.success("Bulk import successful", {
-          description: `Created ${response.results?.created?.length || 0} items`
+        const createdCount = response.results?.success?.length || 0;
+        const errorCount = response.results?.errors?.length || 0;
+        toast.success(errorCount ? "Bulk import completed with errors" : "Bulk import successful", {
+          description: `Created ${createdCount} item${createdCount === 1 ? "" : "s"}${errorCount ? `; ${errorCount} row${errorCount === 1 ? "" : "s"} failed` : ""}`,
         });
         modalRef?.close({ success: true, data: response.results });
       }

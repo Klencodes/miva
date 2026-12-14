@@ -297,7 +297,8 @@ const Invoicing = () => {
         toast.success("Success", {
           description: `Invoice ${invoice.number} duplicated successfully`,
         });
-        navigate(`/invoices/${response.results.invoice.id}`);
+        const duplicatedInvoice = response.results.invoice || response.results;
+        navigate(`/invoices/${duplicatedInvoice.id}`);
       }
     } catch (error: any) {
       console.error("Error duplicating invoice:", error);
