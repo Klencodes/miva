@@ -87,8 +87,11 @@ const AddEditCustomer = () => {
         {description: response.message || `Customer profile ${editing ? 'update' : 'create'} successfully!`}
       );
       
-      // Close the modal upon success
-      modalRef!.close({ success: true }); 
+      // Close the modal upon success and return the saved customer
+      modalRef!.close({
+        success: true,
+        customer: response.results?.customer || response.results || formData,
+      });
       } catch (error: any) {
         toast.error('Error', { description: error?.message || 'An error occurred while saving the customer. Please try again.' });
       } finally {

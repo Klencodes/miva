@@ -76,6 +76,7 @@ export interface InvoicePayment {
   method: PaymentType;
   reference?: string;
   bank_branch?: string;
+  notes?: string;
   date?: string;
 }
 export type PaymentType = "Cash" | "MoMo" | "Bank" | "Credit";

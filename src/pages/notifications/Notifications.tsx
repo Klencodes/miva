@@ -590,7 +590,9 @@ const Notifications: React.FC = () => {
         page: pagination.page,
         limit: pagination.limit,
         status: filters.status !== "all" ? filters.status : undefined,
-        action: filters.type !== "all" ? filters.type.toUpperCase() : undefined,
+        type: filters.type !== "all" ? filters.type : undefined,
+        read: filters.read === null ? undefined : filters.read ? "true" : "false",
+        archived: "false",
         search: searchTerm || undefined,
       };
 
@@ -737,6 +739,9 @@ const Notifications: React.FC = () => {
       ),
     );
     toast.success("Marked as read");
+
+    // Persist change
+    activityLogService.updateActivityLog(id, { read: true });
   }, []);
 
   const handleMarkUnread = useCallback((id: string) => {
@@ -748,6 +753,9 @@ const Notifications: React.FC = () => {
       ),
     );
     toast.success("Marked as unread");
+
+    // Persist change
+    activityLogService.updateActivityLog(id, { read: false });
   }, []);
 
   const handleArchive = useCallback((id: string) => {
@@ -759,11 +767,17 @@ const Notifications: React.FC = () => {
       ),
     );
     toast.success("Archived");
+
+    // Persist change
+    activityLogService.updateActivityLog(id, { archived: true });
   }, []);
 
   const handleDelete = useCallback((id: string) => {
     setNotifications((prev) => prev.filter((n) => n.id !== id));
     toast.success("Deleted");
+
+    // Persist change
+    activityLogService.deleteActivityLog(id);
   }, []);
 
   const handleClick = useCallback(
@@ -794,6 +808,11 @@ const Notifications: React.FC = () => {
     );
     setSelectedIds([]);
     toast.success(`${selectedIds.length} notifications marked as read`);
+
+    // Persist changes
+    selectedIds.forEach((id) => {
+      activityLogService.updateActivityLog(id, { read: true });
+    });
   }, [selectedIds]);
 
   const handleBulkArchive = useCallback(() => {
@@ -806,6 +825,11 @@ const Notifications: React.FC = () => {
     );
     setSelectedIds([]);
     toast.success(`${selectedIds.length} notifications archived`);
+
+    // Persist changes
+    selectedIds.forEach((id) => {
+      activityLogService.updateActivityLog(id, { archived: true });
+    });
   }, [selectedIds]);
 
   const handleBulkDelete = useCallback(() => {
@@ -814,6 +838,11 @@ const Notifications: React.FC = () => {
     );
     setSelectedIds([]);
     toast.success(`${selectedIds.length} notifications deleted`);
+
+    // Persist changes
+    selectedIds.forEach((id) => {
+      activityLogService.deleteActivityLog(id);
+    });
   }, [selectedIds]);
 
   const handleLoadMore = useCallback(() => {

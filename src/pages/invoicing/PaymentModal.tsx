@@ -16,6 +16,7 @@ const PaymentModal = () => {
   const [reference, setReference] = useState("");
   const [bankName, setBankName] = useState("");
   const [bankBranch, setBankBranch] = useState("");
+  const [notes, setNotes] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const { modalData, modalRef } = useModal();
   const invoice = modalData?.invoice as Invoice;
@@ -52,7 +53,8 @@ const PaymentModal = () => {
         method: paymentMethod,
         reference: reference || undefined,
         date: new Date().toISOString(),
-        bank_branch: bankBranch || undefined,
+        bank_branch: bankName || undefined,
+        notes: notes || undefined,
       };
 
       // Call API to add payment
@@ -211,8 +213,8 @@ const PaymentModal = () => {
               label="Notes (Optional)"
               labelType="default"
               placeholder="Add any notes about this payment..."
-              value={bankBranch}
-              onChange={(value: string) => setBankBranch(value)}
+              value={notes}
+              onChange={(value: string) => setNotes(value)}
               rows={2}
             />
           </div>

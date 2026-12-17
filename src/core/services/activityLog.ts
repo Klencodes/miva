@@ -285,6 +285,66 @@ class ActivityLogService {
       throw error;
     }
   }
+
+  /**
+   * Mark activity log as read
+   */
+  async markRead(id: string): Promise<IResponse> {
+    const response = await axios.patch(`${this.baseURL}/activity-logs/${id}/read`, {}, this.getHeaders());
+    return response.data;
+  }
+
+  /**
+   * Mark activity log as unread
+   */
+  async markUnread(id: string): Promise<IResponse> {
+    const response = await axios.patch(`${this.baseURL}/activity-logs/${id}/unread`, {}, this.getHeaders());
+    return response.data;
+  }
+
+  /**
+   * Archive activity log
+   */
+  async archive(id: string): Promise<IResponse> {
+    const response = await axios.patch(`${this.baseURL}/activity-logs/${id}/archive`, {}, this.getHeaders());
+    return response.data;
+  }
+
+  /**
+   * Unarchive activity log
+   */
+  async unarchive(id: string): Promise<IResponse> {
+    const response = await axios.patch(`${this.baseURL}/activity-logs/${id}/unarchive`, {}, this.getHeaders());
+    return response.data;
+  }
+
+  /**
+   * Delete activity log notification
+   */
+  async deleteNotification(id: string): Promise<IResponse> {
+    const response = await axios.delete(`${this.baseURL}/activity-logs/${id}`, this.getHeaders());
+    return response.data;
+  }
+
+  /**
+   * Mark all activity logs as read
+   */
+  async markAllRead(): Promise<IResponse> {
+    const response = await axios.post(`${this.baseURL}/activity-logs/mark-all-read`, {}, this.getHeaders());
+    return response.data;
+  }
+
+  async updateActivityLog(id: string, state: { read?: boolean; archived?: boolean }): Promise<IResponse> {
+    if (state.read === true) return this.markRead(id);
+    if (state.read === false) return this.markUnread(id);
+    if (state.archived === true) return this.archive(id);
+    if (state.archived === false) return this.unarchive(id);
+    return { success: true, results: { id } } as IResponse;
+  }
+
+  async deleteActivityLog(id: string): Promise<IResponse> {
+    return this.deleteNotification(id);
+  }
 }
 
 const activityLogServiceInstance = new ActivityLogService();

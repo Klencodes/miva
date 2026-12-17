@@ -17,6 +17,7 @@ import {
   X,
   Calendar,
   Clock,
+  UserPlus,
 } from "lucide-react";
 import Input, { SelectOption } from "../../components/common/Input";
 import { Button } from "../../components/common";
@@ -36,6 +37,7 @@ import CustomerService from "../../core/services/customer";
 import { generateCode } from "../../core/utils/id-generator";
 import { useDebounce } from "../../core/hooks/useDebounce";
 import { usePageTitle } from "../../core/hooks/usePageTitle";
+import QuickCustomerModal from "./QuickCustomerModal";
 
 interface FormInvoiceItem {
   id: string;
@@ -51,7 +53,7 @@ interface FormInvoiceItem {
 }
 
 interface Customer {
-  id: string;
+  id?: string;
   name: string;
   email?: string;
   phone?: string;
@@ -75,6 +77,21 @@ const CreateInvoice = () => {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [isSearchingCustomers, setIsSearchingCustomers] = useState(false);
   const { entity, branch } = useStore();
+
+  // --- Normal modal (no useModal, no page leave) ---
+  const [showCustomerModal, setShowCustomerModal] = useState(false);
+  const [pendingCustomerName, setPendingCustomerName] = useState("");
+
+  const openAddCustomerModal = (prefillName = "") => {
+    setPendingCustomerName(prefillName.trim());
+    setShowCustomerDropdown(false);
+    setShowCustomerModal(true);
+  };
+
+  const closeCustomerModal = () => {
+    setShowCustomerModal(false);
+    setPendingCustomerName("");
+  };
 
   // Branch state
   const [selectedBranch, setSelectedBranch] = useState<string>("");
@@ -148,22 +165,19 @@ const CreateInvoice = () => {
     };
   }, [entity?.metadata]);
 
- const branchOptions: SelectOption[] = useMemo(() => {
-  if (!entity) return [];
-  
-  // Ensure we have an array of branches
-  const branchList = Array.isArray(entity.branches) 
-    ? entity.branches 
-    : entity.branches 
-      ? [entity.branches] 
-      : [];
-  
-  return branchList.map((branch) => ({
-    value: branch.id,
-    label: branch.name,
-  }));
-  // eslint-disable-next-line
-}, [entity, branch]);
+  const branchOptions: SelectOption[] = useMemo(() => {
+    if (!entity) return [];
+    const branchList = Array.isArray(entity.branches)
+      ? entity.branches
+      : entity.branches
+        ? [entity.branches]
+        : [];
+    return branchList.map((branch) => ({
+      value: branch.id,
+      label: branch.name,
+    }));
+    // eslint-disable-next-line
+  }, [entity, branch]);
 
   // Load inventory items
   const fetchInventoryItem = useCallback(async () => {
@@ -171,7 +185,7 @@ const CreateInvoice = () => {
     try {
       const res = await InventoryService.getItems({ page: 1, limit: 20000 });
       if (res.success) {
-        const items = res.results || [];
+        const items = res.results?.items || res.results || [];
         setInventoryItems(items);
       } else {
         setInventoryItems([]);
@@ -225,7 +239,7 @@ const CreateInvoice = () => {
         setCustomers(customerData);
       }
     } catch (error: any) {
-      if (error.name === 'AbortError' || error.code === 'ERR_CANCELED') {
+      if (error.name === "AbortError" || error.code === "ERR_CANCELED") {
         return;
       }
       console.error("Error fetching customers:", error);
@@ -286,7 +300,7 @@ const CreateInvoice = () => {
         setSelectedBranch(stateInvoice.branch_id || (branch?.id || ""));
 
         const customer = customers.find((c) => c.name === stateInvoice.customer?.name);
-        if (customer) {
+        if (customer?.id) {
           setSelectedCustomer(customer.id);
           setCustomerSearch(customer.name);
         }
@@ -321,7 +335,7 @@ const CreateInvoice = () => {
             setSelectedBranch(invoice.branch_id || (branch?.id || ""));
 
             const customer = customers.find((c) => c.name === invoice.customer?.name);
-            if (customer) {
+            if (customer?.id) {
               setSelectedCustomer(customer.id);
               setCustomerSearch(customer.name);
             }
@@ -431,6 +445,18 @@ const CreateInvoice = () => {
     return customers.find((c) => c.id === selectedCustomer);
   }, [customers, selectedCustomer]);
 
+  // Show "Add ..." when typed text has no exact match
+  const trimmedSearch = customerSearch.trim();
+  const hasExactCustomerMatch = useMemo(
+    () =>
+      filteredCustomers.some(
+        (c) => c.name.toLowerCase() === trimmedSearch.toLowerCase(),
+      ),
+    [filteredCustomers, trimmedSearch],
+  );
+  const showAddCustomerOption =
+    trimmedSearch.length > 0 && !hasExactCustomerMatch && !isSearchingCustomers;
+
   const filteredItems = useMemo(() => {
     if (!itemSearch) return inventoryItems;
     const search = itemSearch.toLowerCase();
@@ -453,7 +479,7 @@ const CreateInvoice = () => {
     if (!inventoryItem) return;
     if (inventoryItem?.quantity < itemQuantity) {
       toast.error("Insufficient stock", {
-        description: `Not enough ${inventoryItem?.name} stock (${inventoryItem?.quantity} available, ${itemQuantity} requested)`
+        description: `Not enough ${inventoryItem?.name} stock (${inventoryItem?.quantity} available, ${itemQuantity} requested)`,
       });
       return;
     }
@@ -608,6 +634,24 @@ const CreateInvoice = () => {
     }
   };
 
+  const handleCustomerSave = (customerData: Customer) => {
+    if (!customerData?.id) {
+      closeCustomerModal();
+      return;
+    }
+    // Upsert in list, then auto-select — stays on invoice page
+    setCustomers((prev) => {
+      const exists = prev.some((c) => c.id === customerData.id);
+      return exists
+        ? prev.map((c) => (c.id === customerData.id ? customerData : c))
+        : [...prev, customerData];
+    });
+    setSelectedCustomer(customerData.id);
+    setCustomerSearch(customerData.name);
+    setShowCustomerDropdown(false);
+    closeCustomerModal();
+  };
+
   return (
     <div className="h-full p-6">
       <div className="max-w-6xl mx-auto">
@@ -660,47 +704,70 @@ const CreateInvoice = () => {
                       onChange={(value: string) => {
                         setCustomerSearch(value);
                         setShowCustomerDropdown(true);
+                        // Typing a new name clears the previous selection
+                        if (selectedCustomer) setSelectedCustomer("");
                       }}
                       onFocus={() => setShowCustomerDropdown(true)}
                       prefixIcon={<Search size={15} />}
                     />
                     {showCustomerDropdown && (
-                      <div className="absolute z-10 w-full bg-background border border-border shadow-lg mt-1 max-h-48 overflow-y-auto rounded-lg">
+                      <div className="absolute z-10 w-full bg-background border border-border shadow-lg mt-1 max-h-64 overflow-y-auto rounded-lg">
                         {isSearchingCustomers ? (
                           <div className="p-3 text-sm text-text-light flex items-center justify-center">
                             <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin mr-2" />
                             Searching...
                           </div>
-                        ) : filteredCustomers.length > 0 ? (
-                          filteredCustomers.map((c) => (
-                            <div
-                              key={c.id}
-                              className={`${isDark ? "hover:bg-slate-800" : "hover:bg-slate-50"} p-3 cursor-pointer border-b border-border last:border-0 transition-colors`}
-                              onClick={() => {
-                                setSelectedCustomer(c.id);
-                                setCustomerSearch(c.name);
-                                setShowCustomerDropdown(false);
-                              }}
-                            >
-                              <div className="font-medium text-text">{c.name}</div>
-                              {c.email && (
-                                <div className="text-xs text-text-light flex items-center gap-1">
-                                  <Mail className="w-3 h-3" />
-                                  {c.email}
-                                </div>
-                              )}
-                              {c.phone && (
-                                <div className="text-xs text-text-light flex items-center gap-1">
-                                  <Phone className="w-3 h-3" />
-                                  {c.phone}
-                                </div>
-                              )}
-                            </div>
-                          ))
                         ) : (
-                          <div className="p-3 text-sm text-text-light">
-                            {customerSearch ? "No customers found" : "Type to search customers"}
-                          </div>
+                          <>
+                            {filteredCustomers.length > 0 ? (
+                              filteredCustomers.map((c) => (
+                                <div
+                                  key={c.id}
+                                  className={`${isDark ? "hover:bg-slate-800" : "hover:bg-slate-50"} p-3 cursor-pointer border-b border-border transition-colors`}
+                                  onClick={() => {
+                                    if (c.id) {
+                                      setSelectedCustomer(c.id);
+                                      setCustomerSearch(c.name);
+                                      setShowCustomerDropdown(false);
+                                    }
+                                  }}
+                                >
+                                  <div className="font-medium text-text">{c.name}</div>
+                                  {c.email && (
+                                    <div className="text-xs text-text-light flex items-center gap-1">
+                                      <Mail className="w-3 h-3" />
+                                      {c.email}
+                                    </div>
+                                  )}
+                                  {c.phone && (
+                                    <div className="text-xs text-text-light flex items-center gap-1">
+                                      <Phone className="w-3 h-3" />
+                                      {c.phone}
+                                    </div>
+                                  )}
+                                </div>
+                              ))
+                            ) : (
+                              <div className="p-3 text-sm text-text-light">
+                                {customerSearch ? "No customers found" : "Type to search customers"}
+                              </div>
+                            )}
+
+                            {/* Add on the fly — shows when no exact match */}
+                            {showAddCustomerOption && (
+                              <button
+                                type="button"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => openAddCustomerModal(trimmedSearch)}
+                                className="w-full p-3 flex items-center gap-2 text-left text-sm font-medium text-primary bg-primary-5 hover:bg-primary-10 border-t border-border transition-colors"
+                              >
+                                <UserPlus className="w-4 h-4 shrink-0" />
+                                <span className="truncate">
+                                  Add &quot;{trimmedSearch}&quot; as new customer
+                                </span>
+                              </button>
+                            )}
+                          </>
                         )}
                       </div>
                     )}
@@ -737,12 +804,23 @@ const CreateInvoice = () => {
                       </button>
                     </div>
                   )}
+
+                  <div className="flex gap-2">
+                    <Button
+                      onClick={() => openAddCustomerModal(customerSearch)}
+                      variant="outline"
+                      className="flex-1"
+                      disabled={loading}
+                    >
+                      <UserPlus className="w-4 h-4 mr-2" />
+                      Add Customer
+                    </Button>
+                  </div>
                 </div>
               </div>
 
               {/* Branch Selection */}
               <div className="bg-background p-4 border border-border">
-
                 {entity && entity?.branches.length > 0 ? (
                   <Input
                     type="select"
@@ -1186,6 +1264,16 @@ const CreateInvoice = () => {
           </div>
         </div>
       </div>
+
+      {/* Customer Modal — normal inline modal, stays on this page */}
+      {showCustomerModal && (
+        <QuickCustomerModal
+          open={showCustomerModal}
+          initialName={pendingCustomerName}
+          onClose={closeCustomerModal}
+          onCreated={handleCustomerSave}
+        />
+      )}
     </div>
   );
 };
