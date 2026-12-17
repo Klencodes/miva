@@ -32,8 +32,19 @@ export type UserRole = "super_admin" | "admin" | "sales" | "technician" | "viewe
 export type OTPType = "verification" | "password_reset";
 
 export interface UserPermissions {
+  can_view_inventory: boolean;
+  can_create_inventory: boolean;
   can_edit_inventory: boolean;
   can_delete_inventory: boolean;
+  can_view_suppliers: boolean;
+  can_create_suppliers: boolean;
+  can_edit_suppliers: boolean;
+  can_delete_suppliers: boolean;
+  can_view_users: boolean;
+  can_create_users: boolean;
+  can_edit_users: boolean;
+  can_delete_users: boolean;
+  can_view_invoices: boolean;
   can_create_invoice: boolean;
   can_edit_invoice: boolean;
   can_delete_invoice: boolean;

@@ -41,7 +41,7 @@ const InvoiceDetails = () => {
   const [invoice, setInvoice] = useState<Invoice | null>(null);
   const [loading, setLoading] = useState(true);
   const { openModal } = useModal();
-  const { entity } = useStore();
+  const { entity, user } = useStore();
   usePageTitle("Invoice Details");
 
   // Get branch name from invoice branch_id
@@ -437,16 +437,16 @@ const InvoiceDetails = () => {
     );
   }
 
-  const canEdit = invoice.status === "draft" || invoice.status === "quoted";
-  const canDelete =
+  const canEdit = user?.permissions?.can_edit_invoice && (invoice.status === "draft" || invoice.status === "quoted");
+  const canDelete = user?.permissions?.can_delete_invoice && (
     invoice.status === "draft" ||
     invoice.status === "quoted" ||
-    invoice.status === "cancelled";
-  const canMakePayment =
+    invoice.status === "cancelled");
+  const canMakePayment = user?.permissions?.can_edit_invoice && (
     (invoice.payment_status === "partially" ||
       invoice.payment_status === "overdue" ||
       invoice.payment_status === "unpaid") &&
-    invoice.remaining_balance > 0;
+    invoice.remaining_balance > 0);
   const isCancelled = invoice.status === "cancelled";
   const isPaid = invoice.payment_status === "paid";
   const paymentMethod = getPaymentMethod(invoice);
@@ -498,7 +498,7 @@ const InvoiceDetails = () => {
                     Make Payment
                   </Button>
                 )}
-                {invoice.customer.email && (
+                {user?.permissions?.can_edit_invoice && invoice.customer.email && (
                   <Button
                     onClick={handleSendEmail}
                     variant="ghost"
@@ -522,13 +522,15 @@ const InvoiceDetails = () => {
                 >
                   <Download className="w-3 h-3" />
                 </Button>
-                <Button
-                  variant="ghost"
-                  onClick={handleDuplicate}
-                  className="px-3 py-1.5 text-xs"
-                >
-                  <Copy className="w-3 h-3" />
-                </Button>
+                {user?.permissions?.can_create_invoice && (
+                  <Button
+                    variant="ghost"
+                    onClick={handleDuplicate}
+                    className="px-3 py-1.5 text-xs"
+                  >
+                    <Copy className="w-3 h-3" />
+                  </Button>
+                )}
                 {canEdit && (
                   <Button
                     variant="info"

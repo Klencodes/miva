@@ -52,10 +52,10 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   if (!adminExists) {
     return <Navigate to="/account/create-admin" replace />;
   }
-  
-  // if (!isAuthenticated) {
-  //   return <Navigate to="/account/login" state={{ from: location }} replace />;
-  // }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/account/login" state={{ from: location }} replace />;
+  }
 
   return <CommonLayout>{children}</CommonLayout>;
 };

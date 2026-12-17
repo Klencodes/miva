@@ -212,14 +212,18 @@ const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isMobile }) => {
       return {
         ...group,
         items: group.items.filter((item) => {
-          if (item.id === "dashboard" || item.id === "teams" || item.id === "expenses" || item.id === "settings") {
-            return hasDashboardAccess;
-          }
+          if (item.id === "dashboard") return hasDashboardAccess;
+          if (item.id === "teams") return !!user?.permissions?.can_view_users;
+          if (item.id === "notifications") return !!user?.permissions?.can_view_activity_logs;
+          if (item.id === "invoice") return !!user?.permissions?.can_view_invoices;
+          if (item.id === "inventory") return !!user?.permissions?.can_view_inventory;
+          if (item.id === "suppliers") return !!user?.permissions?.can_view_suppliers;
+          if (item.id === "expenses" || item.id === "settings") return hasDashboardAccess;
           return true;
         }),
       };
     }).filter((group) => group.items.length > 0);
-  }, [hasDashboardAccess]);
+  }, [hasDashboardAccess, user?.permissions]);
 
   const handleNavigation = useCallback(
     (href: string) => {

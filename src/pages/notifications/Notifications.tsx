@@ -13,6 +13,7 @@ import {
   FileText,
   Users,
   Building2,
+  Truck,
   Settings,
   ChevronDown,
   Search,
@@ -40,6 +41,8 @@ interface ActivityLog {
   ip_address: string;
   user_agent: string;
   status: "success" | "failure";
+  read?: boolean;
+  archived?: boolean;
   created_at: string;
   updated_at: string;
   __v: number;
@@ -53,6 +56,7 @@ interface Notification {
     | "payment"
     | "system"
     | "entity"
+    | "supplier"
     | "user"
     | "alert"
     | "login"
@@ -113,6 +117,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
       invoice: FileText,
       payment: CreditCard,
       entity: Building2,
+      supplier: Truck,
       user: Users,
       system: Settings,
       alert: AlertCircle,
@@ -133,6 +138,7 @@ const NotificationItem: React.FC<NotificationItemProps> = ({
       invoice: "text-blue-500 bg-blue-50 dark:bg-blue-950/30",
       payment: "text-green-500 bg-green-50 dark:bg-green-950/30",
       entity: "text-purple-500 bg-purple-50 dark:bg-purple-950/30",
+      supplier: "text-orange-500 bg-orange-50 dark:bg-orange-950/30",
       user: "text-indigo-500 bg-indigo-50 dark:bg-indigo-950/30",
       system: "text-gray-500 bg-gray-50 dark:bg-gray-800/30",
       alert: "text-red-500 bg-red-50 dark:bg-red-950/30",
@@ -292,6 +298,7 @@ const NotificationFilters: React.FC<{
     { value: "invoice", label: "Invoices" },
     { value: "payment", label: "Payments" },
     { value: "entity", label: "Entities" },
+    { value: "supplier", label: "Suppliers" },
     { value: "system", label: "System" },
     { value: "alert", label: "Alerts" },
   ];
@@ -516,6 +523,9 @@ const mapActionToType = (action: string): Notification["type"] => {
     USER_UPDATED: "user",
     USER_DELETED: "user",
     USER_ROLE_CHANGED: "user",
+    SUPPLIER_CREATED: "supplier",
+    SUPPLIER_UPDATED: "supplier",
+    SUPPLIER_DELETED: "supplier",
     EMAIL_VERIFIED: "email",
     EMAIL_SENT: "email",
     PASSWORD_RESET: "email",
@@ -542,6 +552,9 @@ const generateNotificationTitle = (log: ActivityLog): string => {
     USER_UPDATED: "User Updated",
     USER_DELETED: "User Removed",
     USER_ROLE_CHANGED: "User Role Changed",
+    SUPPLIER_CREATED: "Supplier Created",
+    SUPPLIER_UPDATED: "Supplier Updated",
+    SUPPLIER_DELETED: "Supplier Deleted",
     EMAIL_VERIFIED: "Email Verified",
     EMAIL_SENT: "Email Sent",
     PASSWORD_RESET: "Password Reset",
@@ -631,12 +644,13 @@ const Notifications: React.FC = () => {
       if (response.success && response.results) {
         // Handle different response structures
         let logs: ActivityLog[] = [];
-        let total = 0;
-        let totalPages = 0;
+        const pageInfo = (response as any).pagination;
+        let total = pageInfo?.total || 0;
+        let totalPages = pageInfo?.pages || 0;
 
         if (Array.isArray(response.results)) {
           logs = response.results;
-          total = logs.length;
+          total = pageInfo?.total ?? logs.length;
         } else if (response.results.logs) {
           logs = response.results.logs;
           total = response.results.pagination?.total || logs.length;
@@ -661,8 +675,8 @@ const Notifications: React.FC = () => {
           type: mapActionToType(log.action),
           title: generateNotificationTitle(log),
           message: generateNotificationMessage(log),
-          read: false,
-          archived: false,
+          read: log.read === true,
+          archived: log.archived === true,
           status: log.status,
           created_at: log.created_at,
           updated_at: log.updated_at,
@@ -676,7 +690,11 @@ const Notifications: React.FC = () => {
           },
         }));
 
-        setNotifications(notificationsData);
+        setNotifications((previous) => {
+          if (pagination.page === 1) return notificationsData;
+          const existingIds = new Set(previous.map((notification) => notification.id));
+          return [...previous, ...notificationsData.filter((notification) => !existingIds.has(notification.id))];
+        });
       } else {
         console.log("No results in response");
         setNotifications([]);
@@ -692,6 +710,7 @@ const Notifications: React.FC = () => {
     pagination.limit,
     filters.type,
     filters.status,
+    filters.read,
     filters.dateRange,
     searchTerm,
   ]);
@@ -852,6 +871,16 @@ const Notifications: React.FC = () => {
     }));
   }, []);
 
+  const handleFilterChange = useCallback((nextFilters: FilterOptions) => {
+    setPagination((prev) => ({ ...prev, page: 1 }));
+    setFilters(nextFilters);
+  }, []);
+
+  const handleSearchChange = useCallback((value: string) => {
+    setPagination((prev) => ({ ...prev, page: 1 }));
+    setSearchTerm(value);
+  }, []);
+
   if (loading && pagination.page === 1) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
@@ -898,7 +927,7 @@ const Notifications: React.FC = () => {
           <div className="flex flex-col md:flex-row gap-4">
             <NotificationFilters
               filters={filters}
-              onFilterChange={setFilters}
+              onFilterChange={handleFilterChange}
               totalUnread={totalUnread}
             />
             <div className="flex-1">
@@ -906,7 +935,7 @@ const Notifications: React.FC = () => {
                 type="text"
                 placeholder="Search notifications..."
                 value={searchTerm}
-                onChange={(value: string) => setSearchTerm(value)}
+                onChange={handleSearchChange}
                 prefixIcon={<Search size={15} />}
               />
             </div>

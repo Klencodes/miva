@@ -359,14 +359,14 @@ const Users = () => {
       icon: "view",
       handler: () => handleViewUser(item),
     });
-    if (user?.permissions?.can_manage_users) {
+    if (user?.permissions?.can_edit_users) {
       actions.push({
         title: "Edit",
         icon: "edit",
         handler: () => handleAddUser(item),
       });
     }
-    if (user?.permissions?.can_manage_users) {
+    if (user?.permissions?.can_edit_users) {
       actions.push({
         title: item.is_active !== false ? "Deactivate" : "Activate",
         icon: "check",
@@ -375,7 +375,7 @@ const Users = () => {
           item.is_active !== false ? "text-amber-600" : "text-emerald-600",
       });
     }
-    if (user?.permissions?.can_manage_users) {
+    if (user?.permissions?.can_delete_users) {
       actions.push({
         title: "Delete",
         icon: "delete",
@@ -418,10 +418,12 @@ const Users = () => {
             Manage system users and permissions
           </p>
         </div>
-        <Button onClick={() => handleAddUser()}>
-          <Plus className="w-5 h-5" />
-          Add User
-        </Button>
+        {user?.permissions?.can_create_users && (
+          <Button onClick={() => handleAddUser()}>
+            <Plus className="w-5 h-5" />
+            Add User
+          </Button>
+        )}
       </div>
 
       <DataTable
@@ -435,7 +437,7 @@ const Users = () => {
             ? "No users match your filters"
             : "No users found. Add your first user!"
         }
-        addButtonText="Add User"
+        addButtonText={user?.permissions?.can_create_users ? "Add User" : undefined}
         page={page}
         limit={LIMIT}
         count={count}
@@ -446,7 +448,7 @@ const Users = () => {
         onFilter={handleFilter}
         onSort={handleSort}
         onPageChange={handlePageChange}
-        onAdd={() => handleAddUser()}
+        onAdd={user?.permissions?.can_create_users ? () => handleAddUser() : undefined}
       />
     </div>
   );

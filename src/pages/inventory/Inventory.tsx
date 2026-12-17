@@ -18,6 +18,7 @@ const Inventory = () => {
   const { user, entity: currentEntity, branch } = useStore();
   const { openModal } = useModal();
 
+
   // ── State ──────────────────────────────────────────────────────────────────
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -433,6 +434,10 @@ actions.push({
   ];
 
   // ── Render ─────────────────────────────────────────────────────────────────
+  if (!user?.permissions?.can_view_inventory) {
+    return <div className="p-6 text-sm text-text-light">You do not have permission to view inventory.</div>;
+  }
+
   return (
     <div className="">
       <div className="flex justify-between items-center pb-4">
@@ -442,10 +447,12 @@ actions.push({
             Manage and track all your hydraulic components
           </p>
         </div>
-        <Button onClick={() => handleAddEditItem()}>
-          <Plus className="w-5 h-5" />
-          Add Item
-        </Button>
+        {user?.permissions?.can_create_inventory && (
+          <Button onClick={() => handleAddEditItem()}>
+            <Plus className="w-5 h-5" />
+            Add Item
+          </Button>
+        )}
       </div>
 
       <DataTable
@@ -459,7 +466,7 @@ actions.push({
             ? "No items match your filters"
             : "No inventory items found"
         }
-        addButtonText="Add Product"
+        addButtonText={user?.permissions?.can_create_inventory ? "Add Product" : undefined}
         page={page}
         limit={LIMIT}
         count={count}
@@ -470,7 +477,7 @@ actions.push({
         onFilter={handleFilter}
         onSort={handleSort}
         onPageChange={handlePageChange}
-        onAdd={() => handleAddEditItem()}
+        onAdd={user?.permissions?.can_create_inventory ? () => handleAddEditItem() : undefined}
       />
     </div>
   );

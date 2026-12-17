@@ -17,7 +17,7 @@ import {
 import Input from "../../components/common/Input";
 import { Button } from "../../components/common";
 import { useModal } from "../../core/hooks/useModal";
-import { Entity, IUser, UserPermissions, Branch } from "../../core/types";
+import { Entity, IUser, UserPermissions, Branch, UserRole } from "../../core/types";
 import { Roles } from "../../core/enums/roles";
 import UserService from "../../core/services/user";
 import { useStore } from "../../core/contexts/StoreProvider";
@@ -27,20 +27,31 @@ type FormData = Partial<IUser> & {
   password?: string;
   entity_ids?: string[]; // Array of entity UUIDs - user gets all branches under these entities
   branch_ids?: string[]; // Array of branch UUIDs - user gets specific branches
-  permissions: UserPermissions;
+  permissions: UserPermissions
 };
 
 const AddEditUser = () => {
   const { modalRef, modalData } = useModal();
   // eslint-disable-next-line
-  const { storeEntities, setStoreEntities } = useStore();
+  const { storeEntities, setStoreEntities, user: currentUser } = useStore();
   const user = modalData?.user as IUser;
   const editing = !!user;
   const [loading, setLoading] = useState(false);
   
   const defaultPermissions: UserPermissions = {
+    can_view_inventory: false,
+    can_create_inventory: false,
     can_edit_inventory: false,
     can_delete_inventory: false,
+    can_view_suppliers: false,
+    can_create_suppliers: false,
+    can_edit_suppliers: false,
+    can_delete_suppliers: false,
+    can_view_users: false,
+    can_create_users: false,
+    can_edit_users: false,
+    can_delete_users: false,
+    can_view_invoices: false,
     can_create_invoice: false,
     can_edit_invoice: false,
     can_delete_invoice: false,
@@ -55,6 +66,32 @@ const AddEditUser = () => {
     can_adjust_price: false,
   };
 
+  const roleDefaults = (role: string): UserPermissions => {
+    const permissions = { ...defaultPermissions };
+    if (role === Roles.SUPER_ADMIN) {
+      return Object.fromEntries(Object.keys(permissions).map((key) => [key, true])) as unknown as UserPermissions;
+    }
+    if (role === Roles.ADMIN) {
+      return {
+        ...permissions,
+        can_view_inventory: true, can_create_inventory: true, can_edit_inventory: true,
+        can_view_suppliers: true, can_create_suppliers: true, can_edit_suppliers: true, can_delete_suppliers: true,
+        can_view_users: true, can_create_users: true, can_edit_users: true, can_delete_users: true,
+        can_view_invoices: true, can_create_invoice: true, can_edit_invoice: true,
+        can_build_assembly: true, can_manage_users: true, can_manage_suppliers: true,
+        can_manage_customers: true, can_view_reports: true, can_view_activity_logs: true,
+        can_adjust_stock: true, can_adjust_price: true,
+      };
+    }
+    if (role === Roles.SALES) {
+      return { ...permissions, can_view_inventory: true, can_view_invoices: true, can_create_invoice: true, can_edit_invoice: true, can_view_reports: true };
+    }
+    if (role === Roles.TECHNICIAN) {
+      return { ...permissions, can_view_inventory: true, can_edit_inventory: true, can_build_assembly: true };
+    }
+    return { ...permissions, can_view_inventory: true, can_view_suppliers: true, can_view_invoices: true, can_view_reports: true };
+  };
+
   const [formData, setFormData] = useState<FormData>({
     entity_ids: [],
     branch_ids: [],
@@ -65,7 +102,7 @@ const AddEditUser = () => {
     address: "",
     role: Roles.SALES,
     entities: [],
-    permissions: { ...defaultPermissions },
+    permissions: roleDefaults(Roles.SALES),
     is_active: true,
     verified: false,
   });
@@ -461,7 +498,11 @@ const AddEditUser = () => {
     { value: Roles.SALES, label: "Sales" },
     { value: Roles.TECHNICIAN, label: "Technician" },
     { value: Roles.VIEWER, label: "Viewer" },
-  ];
+  ].filter((option) => currentUser?.role === Roles.SUPER_ADMIN || ![Roles.ADMIN, Roles.SUPER_ADMIN].includes(option.value as any));
+
+  const handleRoleChange = (value: string) => {
+    setFormData((previous) => ({ ...previous, role: value as any, permissions: roleDefaults(value) }));
+  };
 
   // Permission groups
   const permissionGroups = [
@@ -469,6 +510,8 @@ const AddEditUser = () => {
       title: "Inventory",
       icon: <Package className="w-4 h-4" />,
       permissions: [
+        { key: "can_view_inventory" as const, label: "View Inventory" },
+        { key: "can_create_inventory" as const, label: "Create Inventory" },
         { key: "can_edit_inventory" as const, label: "Edit Inventory" },
         { key: "can_delete_inventory" as const, label: "Delete Inventory" },
         { key: "can_build_assembly" as const, label: "Build Assembly" },
@@ -480,6 +523,7 @@ const AddEditUser = () => {
       title: "Invoices",
       icon: <FileText className="w-4 h-4" />,
       permissions: [
+        { key: "can_view_invoices" as const, label: "View Invoices" },
         { key: "can_create_invoice" as const, label: "Create Invoice" },
         { key: "can_edit_invoice" as const, label: "Edit Invoice" },
         { key: "can_delete_invoice" as const, label: "Delete Invoice" },
@@ -489,9 +533,15 @@ const AddEditUser = () => {
       title: "System",
       icon: <Settings className="w-4 h-4" />,
       permissions: [
-        { key: "can_manage_users" as const, label: "Manage Users" },
+        { key: "can_view_users" as const, label: "View Users" },
+        { key: "can_create_users" as const, label: "Create Users" },
+        { key: "can_edit_users" as const, label: "Edit / Update Users" },
+        { key: "can_delete_users" as const, label: "Delete Users" },
         { key: "can_manage_customers" as const, label: "Manage Customers" },
-        { key: "can_manage_suppliers" as const, label: "Manage Suppliers" },
+        { key: "can_view_suppliers" as const, label: "View Suppliers" },
+        { key: "can_create_suppliers" as const, label: "Create Suppliers" },
+        { key: "can_edit_suppliers" as const, label: "Edit / Update Suppliers" },
+        { key: "can_delete_suppliers" as const, label: "Delete Suppliers" },
         { key: "can_view_reports" as const, label: "View Reports" },
         { key: "can_manage_settings" as const, label: "Manage Settings" },
         { key: "can_view_activity_logs" as const, label: "View Activity Logs" },
@@ -586,7 +636,7 @@ const AddEditUser = () => {
                 label="Role"
                 type="select"
                 value={formData.role || Roles.VIEWER}
-                onChange={handleInputChange("role")}
+                onChange={handleRoleChange}
                 selectOptions={roleOptions}
                 selectPlaceholder="Select role"
                 error={errors.role}

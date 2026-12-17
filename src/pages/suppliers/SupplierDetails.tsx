@@ -299,7 +299,7 @@ const SupplierDetails = () => {
 
           {/* actions */}
           <div className="flex items-center gap-2 shrink-0">
-            {user?.permissions?.can_manage_suppliers && (
+            {user?.permissions?.can_edit_suppliers && (
               <Button
                 variant="outline"
                 size="sm"
@@ -310,7 +310,7 @@ const SupplierDetails = () => {
                 Edit
               </Button>
             )}
-            {user?.permissions?.can_manage_suppliers && (
+            {user?.permissions?.can_delete_suppliers && (
               <Button
                 variant="danger"
                 size="sm"

@@ -1,5 +1,18 @@
 import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
+import { UserPermissions } from "../core/types";
+import { useStore } from "../core/contexts/StoreProvider";
+
+const PermissionRoute: React.FC<{
+  permission: keyof UserPermissions;
+  children: React.ReactNode;
+}> = ({ permission, children }) => {
+  const { user } = useStore();
+  if (!user?.permissions?.[permission]) {
+    return <div className="p-6 text-sm text-text-light">You do not have permission to access this page.</div>;
+  }
+  return <>{children}</>;
+};
 
 // Lazy load page components
 const Dashboard = React.lazy(() => import("./dashboard/Dashboard"));
@@ -24,19 +37,19 @@ export const PagesRoutes: React.FC = () => {
 
       <Route path="/dashboard" element={<Dashboard />} />
 
-      <Route path="/suppliers" element={<Suppliers />} />
+      <Route path="/suppliers" element={<PermissionRoute permission="can_view_suppliers"><Suppliers /></PermissionRoute>} />
       <Route path="/customers" element={<Customers />} />
 
-      <Route path="/inventory" element={<Inventory />} />
+      <Route path="/inventory" element={<PermissionRoute permission="can_view_inventory"><Inventory /></PermissionRoute>} />
 
-      <Route path="/invoices" element={<Invoicing />} />
-      <Route path="/invoices/create" element={<CreateInvoice />} />
-      <Route path="/invoices/:id" element={<InvoiceDetails />} />
-      <Route path="/invoices/edit/:id" element={<CreateInvoice />} />
-      <Route path="/notifications" element={<Notifications />} />
+      <Route path="/invoices" element={<PermissionRoute permission="can_view_invoices"><Invoicing /></PermissionRoute>} />
+      <Route path="/invoices/create" element={<PermissionRoute permission="can_create_invoice"><CreateInvoice /></PermissionRoute>} />
+      <Route path="/invoices/:id" element={<PermissionRoute permission="can_view_invoices"><InvoiceDetails /></PermissionRoute>} />
+      <Route path="/invoices/edit/:id" element={<PermissionRoute permission="can_edit_invoice"><CreateInvoice /></PermissionRoute>} />
+      <Route path="/notifications" element={<PermissionRoute permission="can_view_activity_logs"><Notifications /></PermissionRoute>} />
       <Route path="/expenses" element={<ExpenseTracker />} />
 
-      <Route path="/team" element={<Users />} />
+      <Route path="/team" element={<PermissionRoute permission="can_view_users"><Users /></PermissionRoute>} />
 
       <Route path="/settings" element={<SettingsPage />} />
       <Route path="/settings/profile" element={<UserProfile />} />

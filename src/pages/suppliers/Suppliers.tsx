@@ -400,7 +400,7 @@ const ListSuppliers: React.FC = () => {
       handler: () => handleViewSupplier(item),
     });
 
-    if (user?.permissions?.can_manage_suppliers) {
+    if (user?.permissions?.can_edit_suppliers) {
       actions.push({
         title: "Edit",
         icon: "edit",
@@ -408,7 +408,7 @@ const ListSuppliers: React.FC = () => {
       });
     }
 
-    if (user?.permissions?.can_manage_suppliers) {
+    if (user?.permissions?.can_edit_suppliers) {
       actions.push({
         title: item.status === "active" ? "Deactivate" : "Activate",
         icon: "check",
@@ -417,7 +417,7 @@ const ListSuppliers: React.FC = () => {
           item.status === "active" ? "text-amber-600" : "text-emerald-600",
       });
     }
-    if (user?.permissions?.can_manage_suppliers) {
+    if (user?.permissions?.can_delete_suppliers) {
       actions.push({
         title: "Delete",
         icon: "delete",
@@ -468,10 +468,12 @@ const ListSuppliers: React.FC = () => {
             />
             Refresh
           </Button>
-          <Button onClick={() => handleAddSupplier()}>
-            <Plus className="w-5 h-5" />
-            Add Supplier
-          </Button>
+          {user?.permissions?.can_create_suppliers && (
+            <Button onClick={() => handleAddSupplier()}>
+              <Plus className="w-5 h-5" />
+              Add Supplier
+            </Button>
+          )}
         </div>
       </div>
 
@@ -486,7 +488,7 @@ const ListSuppliers: React.FC = () => {
             ? "No suppliers match your filters"
             : "No suppliers found. Add your first supplier!"
         }
-        addButtonText="Add Supplier"
+        addButtonText={user?.permissions?.can_create_suppliers ? "Add Supplier" : undefined}
         page={page}
         limit={LIMIT}
         count={count}
@@ -497,7 +499,7 @@ const ListSuppliers: React.FC = () => {
         onFilter={handleFilter}
         onSort={handleSort}
         onPageChange={handlePageChange}
-        onAdd={() => handleAddSupplier()}
+        onAdd={user?.permissions?.can_create_suppliers ? () => handleAddSupplier() : undefined}
       />
     </div>
   );

@@ -178,7 +178,7 @@ const Verify = () => {
           if (userRole === "admin" || userRole === "super_admin") {
             window.location.href = "/account/create-organisation";
           } else {
-            navigate("/contact-admin", { replace: true });
+            navigate("/account/access-denied", { replace: true });
           }
           return;
         }

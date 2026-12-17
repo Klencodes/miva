@@ -19,7 +19,7 @@ const Invoicing = () => {
   const navigate = useNavigate();
   usePageTitle("Invoices");
   const { openModal } = useModal();
-  const { entity, branch } = useStore();
+  const { entity, branch, user } = useStore();
 
   // ── State ──────────────────────────────────────────────────────────────────
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -484,7 +484,7 @@ const Invoicing = () => {
       handler: () => onPrintInvoice(item),
     });
 
-    if (item.status === 'draft' || item.status === 'quoted') {
+    if (user?.permissions?.can_edit_invoice && (item.status === 'draft' || item.status === 'quoted')) {
       actions.push({
         title: 'Edit',
         icon: 'edit',
@@ -492,13 +492,15 @@ const Invoicing = () => {
       });
     }
 
-    actions.push({
-      title: 'Duplicate',
-      icon: 'copy',
-      handler: () => onCopyInvoice(item),
-    });
+    if (user?.permissions?.can_create_invoice) {
+      actions.push({
+        title: 'Duplicate',
+        icon: 'copy',
+        handler: () => onCopyInvoice(item),
+      });
+    }
 
-    if ((item.status === 'invoiced' || paymentStatus === 'Partial') && paymentStatus !== 'Paid') {
+    if (user?.permissions?.can_edit_invoice && (item.status === 'invoiced' || paymentStatus === 'Partial') && paymentStatus !== 'Paid') {
       actions.push({
         title: 'Mark as Paid',
         icon: 'check',
@@ -515,7 +517,7 @@ const Invoicing = () => {
     //   });
     // }
 
-    if (item.status !== 'cancelled' && item.status !== 'draft') {
+    if (user?.permissions?.can_edit_invoice && item.status !== 'cancelled' && item.status !== 'draft') {
       actions.push({
         title: 'Cancel Invoice',
         icon: 'delete',
@@ -524,7 +526,7 @@ const Invoicing = () => {
       });
     }
 
-    if (item.status === 'draft' || item.status === 'quoted') {
+    if (user?.permissions?.can_delete_invoice && (item.status === 'draft' || item.status === 'quoted')) {
       actions.push({
         title: 'Delete',
         icon: 'delete',
@@ -573,10 +575,12 @@ const Invoicing = () => {
           <h2 className="text-2xl font-bold text-text">Invoices</h2>
           <p className="text-text-light text-sm">Manage and track all your invoices</p>
         </div>
-        <Button onClick={onNewInvoice}>
-          <Plus className="w-5 h-5" />
-          New Invoice
-        </Button>
+        {user?.permissions?.can_create_invoice && (
+          <Button onClick={onNewInvoice}>
+            <Plus className="w-5 h-5" />
+            New Invoice
+          </Button>
+        )}
       </div>
 
       <DataTable
@@ -590,7 +594,7 @@ const Invoicing = () => {
             ? 'No invoices match your filters'
             : 'No invoices found. Create your first invoice!'
         }
-        addButtonText="Create Invoice"
+        addButtonText={user?.permissions?.can_create_invoice ? "Create Invoice" : undefined}
         page={page}
         limit={LIMIT}
         count={count}
@@ -601,7 +605,7 @@ const Invoicing = () => {
         onFilter={handleFilter}
         onSort={handleSort}
         onPageChange={handlePageChange}
-        onAdd={onNewInvoice}
+        onAdd={user?.permissions?.can_create_invoice ? onNewInvoice : undefined}
       />
     </div>
   );

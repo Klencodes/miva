@@ -82,6 +82,15 @@ const Login: React.FC = () => {
 
       if (response.success) {
         const userData = response.results;
+
+        if (userData?.verified === false || !userData?.auth_token) {
+          navigate("/account/verify", {
+            replace: true,
+            state: { email: userData?.email || form.email, type: "verification" },
+          });
+          return;
+        }
+
         const user = {
           ...userData,
           role: userData.role as UserRole,
