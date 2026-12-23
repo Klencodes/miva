@@ -126,6 +126,9 @@ const CreateInvoice = () => {
   const [paymentReference, setPaymentReference] = useState("");
   const [bankBranch, setbankBranch] = useState("");
   const [showPaymentSection, setShowPaymentSection] = useState(false);
+  const [customerWalletBalance, setCustomerWalletBalance] = useState(0);
+  const [walletLoading, setWalletLoading] = useState(false);
+  const [useWalletBalance, setUseWalletBalance] = useState(false);
 
   // Discount & Tax
   const [discountType, setDiscountType] = useState<"percentage" | "fixed">(
@@ -287,6 +290,15 @@ const CreateInvoice = () => {
 
   // Load invoice for editing
   useEffect(() => {
+    const stateCustomer = location.state?.customer as Customer | undefined;
+    if (!id && stateCustomer?.name) {
+      const savedCustomer = customers.find((customer) =>
+        (stateCustomer.id && customer.id === stateCustomer.id) || customer.name === stateCustomer.name,
+      );
+      setSelectedCustomer(savedCustomer?.id || stateCustomer.id || "");
+      setCustomerSearch(stateCustomer.name);
+    }
+
     const loadInvoice = async () => {
       const stateInvoice = location.state?.invoice;
       if (stateInvoice) {
@@ -363,16 +375,43 @@ const CreateInvoice = () => {
     loadInvoice();
   }, [id, location.state, customers, branch]);
 
+  useEffect(() => {
+    let active = true;
+    setUseWalletBalance(false);
+    setCustomerWalletBalance(0);
+    if (!selectedCustomer || !entity?.id || entity.id === "ALL_ENTITIES") {
+      setWalletLoading(false);
+      return () => { active = false; };
+    }
+
+    setWalletLoading(true);
+    CustomerService.getWallet(selectedCustomer, 1)
+      .then((response) => {
+        if (active && response.success) setCustomerWalletBalance(response.results?.balance || 0);
+      })
+      .catch((error) => {
+        if (active) {
+          setCustomerWalletBalance(0);
+          console.error("Unable to load customer wallet balance:", error);
+        }
+      })
+      .finally(() => {
+        if (active) setWalletLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [selectedCustomer, entity?.id]);
+
   // Calculations
   const subtotal = useMemo(() => {
     return items.reduce((sum, item) => sum + item.price * item.quantity, 0);
   }, [items]);
 
   const discountTotal = useMemo(() => {
-    if (discountType === "percentage") {
-      return (subtotal * discountRate) / 100;
-    }
-    return discountRate;
+    const requestedDiscount = discountType === "percentage"
+      ? (subtotal * discountRate) / 100
+      : discountRate;
+    return Math.min(subtotal, Math.max(0, requestedDiscount));
   }, [subtotal, discountType, discountRate]);
 
   const netSubtotal = subtotal - discountTotal;
@@ -406,7 +445,10 @@ const CreateInvoice = () => {
   }, [netSubtotal, taxRates.covid_levy_enabled, taxRates.covid_levy]);
 
   const total = netSubtotal + vat + nhil + getfund + covidLevy;
-  const remainingBalance = total - paymentAmount;
+  const walletAppliedAmount = !isEditing && useWalletBalance
+    ? Math.min(customerWalletBalance, total)
+    : 0;
+  const remainingBalance = total - walletAppliedAmount - paymentAmount;
   const balanceLabel = remainingBalance < 0 ? "Change" : "Owing";
 
   // Options
@@ -569,6 +611,7 @@ const CreateInvoice = () => {
         number: isEditing ? invoiceNumber : generateCode(entity?.metadata?.invoice_prefix),
         date: invoiceDate,
         due_date: dueDate || undefined,
+        customer_id: customer?.id || undefined,
         customer: {
           name: customer?.name || "Walk-In-Client",
           email: customer?.email || "",
@@ -602,7 +645,8 @@ const CreateInvoice = () => {
         currency: entity?.currency,
         status: status,
         payments: payments,
-        amount_paid: paymentAmount || 0,
+        amount_paid: paymentAmount + walletAppliedAmount,
+        wallet_amount: walletAppliedAmount,
       };
 
       let response;
@@ -683,6 +727,24 @@ const CreateInvoice = () => {
           </div>
         </div>
 
+        {!isEditing && (
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+            {[
+              "Customer & details",
+              "Add items",
+              "Review total",
+              "Payment (optional)",
+            ].map((step, index) => (
+              <div key={step} className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2.5">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-10 text-xs font-bold text-primary">
+                  {index + 1}
+                </span>
+                <span className="text-xs font-medium text-text">{step}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Main Form */}
         <div className="bg-card shadow-sm border border-border overflow-hidden">
           <div className="p-6 space-y-6">
@@ -694,6 +756,7 @@ const CreateInvoice = () => {
                   <User className="w-4 h-4" />
                   Customer Information
                 </h4>
+                <p className="text-xs text-text-light mb-3">Choose who this invoice is for. Leave the customer blank for a walk-in sale.</p>
                 <div className="space-y-3">
                   <div className="relative">
                     <Input
@@ -821,6 +884,11 @@ const CreateInvoice = () => {
 
               {/* Branch Selection */}
               <div className="bg-background p-4 border border-border">
+                <h4 className="font-semibold text-text mb-2 flex items-center gap-2">
+                  <MapPin className="w-4 h-4" />
+                  Invoice Location
+                </h4>
+                <p className="text-xs text-text-light mb-3">Select the branch that is issuing this invoice.</p>
                 {entity && entity?.branches.length > 0 ? (
                   <Input
                     type="select"
@@ -872,8 +940,9 @@ const CreateInvoice = () => {
             <div className="bg-background p-4 border border-border">
               <h4 className="font-semibold text-text mb-3 flex items-center gap-2">
                 <FileText className="w-4 h-4" />
-                Add Items
+                2. Add items to the invoice
               </h4>
+              <p className="text-xs text-text-light mb-3">Search your inventory, choose a quantity, then select Add. You can adjust quantities or remove items in the list.</p>
               <div className="flex flex-wrap gap-3">
                 <div className="flex-1 min-w-[200px] relative">
                   <Input
@@ -1026,6 +1095,8 @@ const CreateInvoice = () => {
 
             {/* Discount & Tax */}
             <div className="bg-background p-4 border border-border">
+              <h4 className="font-semibold text-text mb-1">3. Review pricing</h4>
+              <p className="text-xs text-text-light mb-3">Discount is applied before configured taxes. The summary below updates as you make changes.</p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <Input
@@ -1045,14 +1116,18 @@ const CreateInvoice = () => {
                     value={isDiscountFocused && discountRate === 0 ? "" : discountRate}
                     onChange={(value: number) => {
                       const numValue = value === null || value === undefined ? 0 : Number(value);
-                      setDiscountRate(Math.max(0, numValue));
+                      const maxDiscount = discountType === "percentage" ? 100 : subtotal;
+                      setDiscountRate(Math.min(maxDiscount, Math.max(0, numValue)));
                     }}
                     onFocus={() => setIsDiscountFocused(true)}
                     onBlur={() => setIsDiscountFocused(false)}
                     min={0}
-                    max={discountType === "percentage" ? 100 : undefined}
+                    max={discountType === "percentage" ? 100 : subtotal}
                     step={discountType === "percentage" ? 1 : 0.01}
                   />
+                  {discountType === "fixed" && (
+                    <p className="text-xs text-text-light mt-1">Discount cannot be greater than the item subtotal ({entity?.currency} {subtotal.toFixed(2)}).</p>
+                  )}
                 </div>
               </div>
             </div>
@@ -1104,18 +1179,59 @@ const CreateInvoice = () => {
             {/* Payment Section */}
             <div className="bg-background p-4 border border-border">
               <div className="flex items-center justify-between mb-3">
-                <h4 className="font-semibold text-text flex items-center gap-2">
+                <div>
+                  <h4 className="font-semibold text-text flex items-center gap-2">
                   <CreditCard className="w-4 h-4" />
-                  Payment
-                </h4>
+                    4. Payment (optional)
+                  </h4>
+                  <p className="text-xs text-text-light mt-1">You can record a payment now or create the invoice with the full balance due.</p>
+                </div>
                 <button
                   type="button"
                   onClick={() => setShowPaymentSection(!showPaymentSection)}
                   className="text-sm text-primary hover:underline"
                 >
-                  {showPaymentSection ? "Hide" : "Add Payment"}
+                  {showPaymentSection ? "Hide payment form" : "Record a payment"}
                 </button>
               </div>
+
+              {!isEditing && selectedCustomerData && (
+                <div className="mb-4 rounded-lg border border-primary-20 bg-primary-5 p-3">
+                  <label className="flex cursor-pointer items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={useWalletBalance}
+                      disabled={walletLoading || customerWalletBalance <= 0 || total <= 0}
+                      onChange={(event) => {
+                        const shouldUseWallet = event.target.checked;
+                        setUseWalletBalance(shouldUseWallet);
+                        if (shouldUseWallet) {
+                          const walletAmount = Math.min(customerWalletBalance, total);
+                          setPaymentAmount((current) => Math.min(current, Math.max(0, total - walletAmount)));
+                          if (total > walletAmount) setShowPaymentSection(true);
+                        }
+                      }}
+                      className="mt-0.5 h-4 w-4 accent-primary"
+                    />
+                    <span className="flex-1">
+                      <span className="block text-sm font-semibold text-text">Use customer wallet balance</span>
+                      <span className="mt-0.5 block text-xs text-text-light">
+                        {walletLoading
+                          ? "Checking available wallet funds…"
+                          : `Available: ${entity?.currency || "GHS"} ${customerWalletBalance.toFixed(2)}. Funds are applied to this invoice before any additional payment.`}
+                      </span>
+                    </span>
+                  </label>
+                  {useWalletBalance && (
+                    <div className="mt-3 grid grid-cols-1 gap-2 border-t border-primary-20 pt-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                      <div><span className="block text-xs text-text-light">From wallet</span><strong className="text-primary">{entity?.currency} {walletAppliedAmount.toFixed(2)}</strong></div>
+                      <div><span className="block text-xs text-text-light">Wallet balance after</span><strong className="text-text">{entity?.currency} {Math.max(0, customerWalletBalance - walletAppliedAmount).toFixed(2)}</strong></div>
+                      <div><span className="block text-xs text-text-light">Additional payment</span><strong className="text-emerald-600">{entity?.currency} {paymentAmount.toFixed(2)}</strong></div>
+                      <div><span className="block text-xs text-text-light">Still owing</span><strong className={remainingBalance > 0 ? "text-amber-600" : "text-text"}>{entity?.currency} {Math.max(0, remainingBalance).toFixed(2)}</strong></div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {showPaymentSection && (
                 <div className="space-y-3">
@@ -1138,12 +1254,12 @@ const CreateInvoice = () => {
                         value={isPaymentFocused && paymentAmount === 0 ? "" : paymentAmount}
                         onChange={(value: number) => {
                           const numValue = value === null || value === undefined ? 0 : Number(value);
-                          setPaymentAmount(Math.max(0, numValue));
+                          setPaymentAmount(Math.min(Math.max(0, total - walletAppliedAmount), Math.max(0, numValue)));
                         }}
                         onFocus={() => setIsPaymentFocused(true)}
                         onBlur={() => setIsPaymentFocused(false)}
                         min={0}
-                        max={total}
+                        max={Math.max(0, total - walletAppliedAmount)}
                         step={0.01}
                       />
                     </div>

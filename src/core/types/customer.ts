@@ -10,6 +10,7 @@ export interface Customer {
   address?: string;
   tax_id?: string;
   balance?: number;
+  wallet_balance?: number;
   notes?: string;
   is_active?: boolean;
   total_invoices?: number;

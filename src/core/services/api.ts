@@ -13,10 +13,15 @@ interface RequestConfig extends InternalAxiosRequestConfig {
 }
 
 // Endpoints that don't need an X-Entity header
-const PUBLIC_PREFIXES = [ENTITIES.BASE, HEALTH.BASE, CUSTOMERS.BASE, AUTH.CHECK_USERS, USERS.ME_ENTITIES];
+const PUBLIC_PREFIXES = [ENTITIES.BASE, HEALTH.BASE, AUTH.CHECK_USERS, USERS.ME_ENTITIES];
 
 function needsEntity(url: string = ''): boolean {
   const path = url.split('?')[0];
+  if (
+    path === CUSTOMERS.WALLET_BALANCES ||
+    /^\/customers\/[^/]+\/wallet(?:\/fund)?$/.test(path)
+  ) return true;
+  if (path === CUSTOMERS.BASE || path.startsWith(CUSTOMERS.BASE + '/')) return false;
   return !PUBLIC_PREFIXES.some(p => path === p || path.startsWith(p + '/'));
 }
 

@@ -23,6 +23,7 @@ export interface DashboardStats {
   invoices: {
     total_invoices: number;
     total_amount: number;
+    total_discount: number;
     total_paid: number;
     total_remaining: number;
       pending_count: number;

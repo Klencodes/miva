@@ -66,6 +66,9 @@ export const CUSTOMERS = {
   BULK_UPDATE: "/customers/bulk",
   TOGGLE_ACTIVE: (id: string) => `/customers/${id}/active`,
   EXPORT: "/customers/export",
+  WALLET_BALANCES: "/customers/wallet-balances",
+  GET_WALLET: (id: string) => `/customers/${id}/wallet`,
+  FUND_WALLET: (id: string) => `/customers/${id}/wallet/fund`,
 } as const;
 
 // ==================== SUPPLIER ENDPOINTS ====================

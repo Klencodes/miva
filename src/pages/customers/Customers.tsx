@@ -5,6 +5,7 @@ import { useModal } from "../../core/hooks/useModal";
 import { eventService } from "../../core/services/events";
 import CustomerService from "../../core/services/customer";
 import AddEditCustomer from "./AddEditCustomer";
+import CustomerWalletModal from "./CustomerWalletModal";
 import { toast } from "sonner";
 import { usePageTitle } from "../../core/hooks/usePageTitle";
 import ConfirmModal from "../../components/common/ConfirmModal";
@@ -16,7 +17,7 @@ const Customers = () => {
   const { openModal } = useModal();
   const navigate = useNavigate();
   usePageTitle("Customers");
-  const { user } = useStore();
+  const { user, entity } = useStore();
   // State management
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(false);
@@ -76,7 +77,21 @@ const Customers = () => {
 
       if (response.success) {
         const customerData = response.results || [];
-        setCustomers(customerData);
+        let walletBalances: Record<string, number> = {};
+        if (entity?.id && entity.id !== "ALL_ENTITIES" && customerData.length) {
+          try {
+            const walletResponse = await CustomerService.getWalletBalances(
+              customerData.map((customer: Customer) => customer.id).filter(Boolean) as string[],
+            );
+            walletBalances = walletResponse.results || {};
+          } catch (walletError) {
+            console.error("Unable to load customer wallet balances:", walletError);
+          }
+        }
+        setCustomers(customerData.map((customer: Customer) => ({
+          ...customer,
+          wallet_balance: walletBalances[customer.id || ""] || 0,
+        })));
         setCount(response.count || 0);
       } else {
         toast.error("Error", {
@@ -91,7 +106,7 @@ const Customers = () => {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, searchTerm, selectedFilter, selectedSort]);
+  }, [page, limit, searchTerm, selectedFilter, selectedSort, entity?.id]);
 
   // Listen for refresh events
   useEffect(() => {
@@ -147,6 +162,15 @@ const Customers = () => {
       navigate(`/customers/${customer.id}`, { state: { customer } });
     }
   };
+
+  const handleWallet = useCallback(async (customer: Customer) => {
+    const result = await openModal(CustomerWalletModal, {
+      data: { customer },
+      size: "2xl",
+      side: "right",
+    });
+    if (result?.success) await fetchCustomers();
+  }, [fetchCustomers, openModal]);
 
   const handleDeleteCustomer = useCallback(
     async (customerId: string) => {
@@ -260,16 +284,16 @@ const Customers = () => {
       type: "column" as const,
     },
     {
-      header: "Balance",
+      header: "Wallet Funds",
       value: (item: Customer) => (
         <div className="font-medium">
-          <span
-            className={
-              (item.balance ?? 0) > 0 ? "text-amber-600" : "text-emerald-600"
-            }
-          >
-            GHS {item.balance?.toFixed(2) || "0.00"}
-          </span>
+          {entity?.id === "ALL_ENTITIES" ? (
+            <span className="text-xs text-text-light">Select an organisation</span>
+          ) : (
+            <span className={(item.wallet_balance ?? 0) > 0 ? "text-emerald-600" : "text-text-light"}>
+              {entity?.currency || "GHS"} {item.wallet_balance?.toFixed(2) || "0.00"}
+            </span>
+          )}
         </div>
       ),
       type: "column" as const,
@@ -316,6 +340,14 @@ const Customers = () => {
         icon: "view",
         handler: () => handleViewCustomer(item),
       });
+      if (user?.permissions?.can_manage_customers && entity?.id !== "ALL_ENTITIES") {
+        actions.push({
+          title: "Add Funds",
+          icon: "add",
+          handler: () => handleWallet(item),
+          classes: "text-emerald-600",
+        });
+      }
       if (user?.permissions?.can_manage_customers) {
         actions.push({
           title: "Edit",
@@ -344,10 +376,11 @@ const Customers = () => {
     },
     [
       handleViewCustomer,
+      handleWallet,
       handleAddCustomer,
       handleToggleActive,
       handleDeleteCustomer,
-      user?.permissions?.can_manage_customers
+      user?.permissions?.can_manage_customers,
     ],
   );
 

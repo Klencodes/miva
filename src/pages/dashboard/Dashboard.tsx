@@ -22,6 +22,7 @@ import {
   Layers,
   Receipt,
   Wallet,
+  Percent,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -165,7 +166,9 @@ const Dashboard: React.FC = () => {
   const [dashboardData, setDashboardData] = useState<DashboardStats | null>(
     null,
   );
-  const [selectedOwingCustomer, setSelectedOwingCustomer] = useState<string | null>(null);
+  const [selectedOwingCustomer, setSelectedOwingCustomer] = useState<
+    string | null
+  >(null);
   const storeBranchRef = useRef(branch);
 
   useEffect(() => {
@@ -417,13 +420,20 @@ const Dashboard: React.FC = () => {
       </div>
 
       {/* Summary Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <StatCard
           title="Total Revenue"
           value={`${entity?.currency} ${summary.total_revenue.toFixed(2)}`}
           icon={<DollarSign className="w-6 h-6" />}
           subtitle={`${invoices.total_invoices} invoices`}
           color={COLORS.success}
+        />
+        <StatCard
+          title="Discounts Given"
+          value={`${entity?.currency || "GHS"} ${(invoices.total_discount || 0).toFixed(2)}`}
+          icon={<Percent className="w-6 h-6" />}
+          subtitle="Total discounts on invoices in this date range"
+          color={COLORS.purple}
         />
         <StatCard
           title="Total Inventory Value"
@@ -489,10 +499,18 @@ const Dashboard: React.FC = () => {
       <section className="bg-card border border-border shadow-sm overflow-hidden">
         <div className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="text-sm font-semibold text-text">Customers with outstanding balances</h3>
-            <p className="text-[11px] text-text-light mt-1">Current unpaid invoice balances. Select a customer to review invoices and payments.</p>
+            <h3 className="text-sm font-semibold text-text">
+              Customers with outstanding balances
+            </h3>
+            <p className="text-[11px] text-text-light mt-1">
+              Current unpaid invoice balances. Select a customer to review
+              invoices and payments.
+            </p>
           </div>
-          <span className="text-sm font-semibold text-amber-600">{entity?.currency || "GHS"} {receivables.total_owing.toFixed(2)} total owing</span>
+          <span className="text-sm font-semibold text-amber-600">
+            {entity?.currency || "GHS"} {receivables.total_owing.toFixed(2)}{" "}
+            total owing
+          </span>
         </div>
         {receivables.customers.length === 0 ? (
           <EmptyState
@@ -508,15 +526,28 @@ const Dashboard: React.FC = () => {
                   type="button"
                   className="w-full px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-left hover:bg-background transition-colors"
                   aria-expanded={selectedOwingCustomer === customer.name}
-                  onClick={() => setSelectedOwingCustomer((current) => current === customer.name ? null : customer.name)}
+                  onClick={() =>
+                    setSelectedOwingCustomer((current) =>
+                      current === customer.name ? null : customer.name,
+                    )
+                  }
                 >
                   <span className="min-w-0">
-                    <span className="block font-medium text-text">{customer.name}</span>
+                    <span className="block font-medium text-text">
+                      {customer.name}
+                    </span>
                     <span className="block text-xs text-text-light mt-0.5">
-                      {[customer.email, customer.phone].filter(Boolean).join(" · ") || "Customer"} · {customer.invoice_count} outstanding {customer.invoice_count === 1 ? "invoice" : "invoices"}
+                      {[customer.email, customer.phone]
+                        .filter(Boolean)
+                        .join(" · ") || "Customer"}{" "}
+                      · {customer.invoice_count} outstanding{" "}
+                      {customer.invoice_count === 1 ? "invoice" : "invoices"}
                     </span>
                   </span>
-                  <span className="font-semibold text-amber-600">{entity?.currency || "GHS"} {customer.total_owing.toFixed(2)}</span>
+                  <span className="font-semibold text-amber-600">
+                    {entity?.currency || "GHS"}{" "}
+                    {customer.total_owing.toFixed(2)}
+                  </span>
                 </button>
                 {selectedOwingCustomer === customer.name && (
                   <div className="px-4 pb-4">
@@ -974,7 +1005,7 @@ const Dashboard: React.FC = () => {
       </div> */}
 
       {/* Expense & Profit Summary */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-card border border-border p-4 shadow-sm">
           <p className="text-xs text-text-light">Total Expenses</p>
           <p className="text-xl font-bold text-text">
@@ -1002,7 +1033,7 @@ const Dashboard: React.FC = () => {
             {expenses.paid_count} paid
           </p>
         </div>
-      </div>
+      </div> */}
     </div>
   );
 };

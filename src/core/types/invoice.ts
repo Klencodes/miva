@@ -79,7 +79,7 @@ export interface InvoicePayment {
   notes?: string;
   date?: string;
 }
-export type PaymentType = "Cash" | "MoMo" | "Bank" | "Credit";
+export type PaymentType = "Cash" | "MoMo" | "Bank" | "Credit" | "Wallet";
 export interface InvoiceFilterParams {
   page?: number;
   limit?: number;
