@@ -29,6 +29,17 @@ export interface DashboardStats {
       paid_count: number;
       overdue_count: number;
   };
+  receivables: {
+    total_owing: number;
+    customer_count: number;
+    customers: Array<{
+      name: string;
+      email?: string;
+      phone?: string;
+      total_owing: number;
+      invoice_count: number;
+    }>;
+  };
   recent_transactions: Array<{
     id: string;
     type: "invoice" | "payment";

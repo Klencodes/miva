@@ -21,6 +21,7 @@ import {
   Activity,
   Layers,
   Receipt,
+  Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -40,6 +41,7 @@ import { eventService } from "../../core/services/events";
 import { DashboardStats } from "../../core/types";
 import { Button, Input } from "../../components/common";
 import { usePageTitle } from "../../core/hooks/usePageTitle";
+import CustomerLedger from "../customers/CustomerLedger";
 
 // ─── Color Palette ──────────────────────────────────────────────────────────
 const COLORS = {
@@ -163,6 +165,7 @@ const Dashboard: React.FC = () => {
   const [dashboardData, setDashboardData] = useState<DashboardStats | null>(
     null,
   );
+  const [selectedOwingCustomer, setSelectedOwingCustomer] = useState<string | null>(null);
   const storeBranchRef = useRef(branch);
 
   useEffect(() => {
@@ -286,6 +289,7 @@ const Dashboard: React.FC = () => {
     summary,
     inventory,
     invoices,
+    receivables,
     expenses,
     weekly_sales,
     top_selling_items,
@@ -413,7 +417,7 @@ const Dashboard: React.FC = () => {
       </div>
 
       {/* Summary Stats Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <StatCard
           title="Total Revenue"
           value={`${entity?.currency} ${summary.total_revenue.toFixed(2)}`}
@@ -441,6 +445,13 @@ const Dashboard: React.FC = () => {
           icon={<TrendingUp className="w-6 h-6" />}
           subtitle={`${summary.pending_invoices} pending invoices`}
           color={summary.net_profit >= 0 ? COLORS.success : COLORS.danger}
+        />
+        <StatCard
+          title="Total Customer Owing"
+          value={`${entity?.currency || "GHS"} ${receivables.total_owing.toFixed(2)}`}
+          icon={<Wallet className="w-6 h-6" />}
+          subtitle={`${receivables.customer_count} customers with outstanding invoices`}
+          color={COLORS.warning}
         />
       </div>
 
@@ -473,6 +484,50 @@ const Dashboard: React.FC = () => {
           <p className="text-xs text-text-light">Low Stock</p>
         </div>
       </div>
+
+      {/* Customer receivables */}
+      <section className="bg-card border border-border shadow-sm overflow-hidden">
+        <div className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-text">Customers with outstanding balances</h3>
+            <p className="text-[11px] text-text-light mt-1">Current unpaid invoice balances. Select a customer to review invoices and payments.</p>
+          </div>
+          <span className="text-sm font-semibold text-amber-600">{entity?.currency || "GHS"} {receivables.total_owing.toFixed(2)} total owing</span>
+        </div>
+        {receivables.customers.length === 0 ? (
+          <EmptyState
+            icon={<Wallet className="w-6 h-6 text-text-light/40" />}
+            title="No outstanding customer balances"
+            description="Issued invoices with unpaid amounts will appear here."
+          />
+        ) : (
+          <div className="divide-y divide-border">
+            {receivables.customers.map((customer) => (
+              <div key={`${customer.name}-${customer.email || ""}`}>
+                <button
+                  type="button"
+                  className="w-full px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-left hover:bg-background transition-colors"
+                  aria-expanded={selectedOwingCustomer === customer.name}
+                  onClick={() => setSelectedOwingCustomer((current) => current === customer.name ? null : customer.name)}
+                >
+                  <span className="min-w-0">
+                    <span className="block font-medium text-text">{customer.name}</span>
+                    <span className="block text-xs text-text-light mt-0.5">
+                      {[customer.email, customer.phone].filter(Boolean).join(" · ") || "Customer"} · {customer.invoice_count} outstanding {customer.invoice_count === 1 ? "invoice" : "invoices"}
+                    </span>
+                  </span>
+                  <span className="font-semibold text-amber-600">{entity?.currency || "GHS"} {customer.total_owing.toFixed(2)}</span>
+                </button>
+                {selectedOwingCustomer === customer.name && (
+                  <div className="px-4 pb-4">
+                    <CustomerLedger customerName={customer.name} />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Charts Section */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

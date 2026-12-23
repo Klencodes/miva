@@ -341,7 +341,7 @@ const UserProfile = () => {
           </div>
 
           {/* Main Content Grid */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 bg-card lg:grid-cols-3 gap-6">
             {/* Personal Information */}
             <div className="lg:col-span-2 space-y-6">
               <div className="bg-white  shadow-sm border border-gray-100 p-6">
@@ -568,7 +568,7 @@ const UserProfile = () => {
       {/* Change Password Modal */}
       {showChangePassword && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-          <div className="bg-white  shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col animate-in slide-in-from-bottom-4 duration-300">
+          <div className="bg-card  shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col animate-in slide-in-from-bottom-4 duration-300">
             <div className="flex-shrink-0 px-6 py-5 border-b border-gray-100 flex justify-between items-center">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-primary-50 flex items-center justify-center">
@@ -646,7 +646,7 @@ const UserProfile = () => {
               </div>
             </div>
 
-            <div className="flex-shrink-0 px-6 py-4 border-t border-gray-100 flex justify-end gap-3 bg-gray-50 rounded-b-2xl">
+            <div className="flex-shrink-0 bg-card px-6 py-4 border-t border-gray-100 flex justify-end gap-3 bg-gray-50 rounded-b-2xl">
               <Button
                 variant="outline"
                 onClick={() => {

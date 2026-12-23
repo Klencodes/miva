@@ -568,7 +568,7 @@ const InvoiceDetails = () => {
             </div>
           )}
 
-          <div className="p-6 print:p-8 relative z-10">
+          <div className="p-6 print:p-8 bg-card relative z-10">
             <div className="max-w-4xl mx-auto">
               {/* Invoice Header */}
               <div className="flex flex-wrap justify-between items-start gap-4 pb-2 border-b-2 border-border">

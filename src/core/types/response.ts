@@ -5,6 +5,7 @@ export interface IResponse {
   total_pages?: number;
   success: boolean;
   results: any;
+  total_page?: number;
   count?: number;
   next?: string;
   previous?: string;

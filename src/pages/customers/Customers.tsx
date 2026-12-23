@@ -5,17 +5,18 @@ import { useModal } from "../../core/hooks/useModal";
 import { eventService } from "../../core/services/events";
 import CustomerService from "../../core/services/customer";
 import AddEditCustomer from "./AddEditCustomer";
-import CustomerDetail from "./CustomerDetails";
 import { toast } from "sonner";
 import { usePageTitle } from "../../core/hooks/usePageTitle";
 import ConfirmModal from "../../components/common/ConfirmModal";
 import { Customer } from "../../core/types";
 import { useStore } from "../../core/contexts/StoreProvider";
+import { useNavigate } from "react-router-dom";
 
 const Customers = () => {
   const { openModal } = useModal();
+  const navigate = useNavigate();
   usePageTitle("Customers");
-  const { entity, user } = useStore();
+  const { user } = useStore();
   // State management
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(false);
@@ -141,15 +142,9 @@ const Customers = () => {
     }
   };
   //eslint-disable-next-line
-  const handleViewCustomer = async (customer: Customer) => {
-    const result = await openModal(CustomerDetail, {
-      data: { customer, entity },
-      size: "xl",
-      side: "right",
-    });
-
-    if (result?.action === "edit") {
-      handleAddCustomer(result?.customer);
+  const handleViewCustomer = (customer: Customer) => {
+    if (customer.id) {
+      navigate(`/customers/${customer.id}`, { state: { customer } });
     }
   };
 

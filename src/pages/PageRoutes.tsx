@@ -23,6 +23,7 @@ const CreateInvoice = React.lazy(() => import("./invoicing/CreateInvoice"));
 const SettingsPage = React.lazy(() => import("./settings/Settings"));
 const InvoiceDetails = React.lazy(() => import("./invoicing/InvoiceDetails"));
 const Customers = React.lazy(() => import("./customers/Customers"));
+const CustomerDetails = React.lazy(() => import("./customers/CustomerDetails"));
 const Users = React.lazy(() => import("./team/Users"));
 const Notifications = React.lazy(() => import("./notifications/Notifications"));
 const ExpenseTracker = React.lazy(() => import("./expenses/ExpenseTracker"));
@@ -39,6 +40,7 @@ export const PagesRoutes: React.FC = () => {
 
       <Route path="/suppliers" element={<PermissionRoute permission="can_view_suppliers"><Suppliers /></PermissionRoute>} />
       <Route path="/customers" element={<Customers />} />
+      <Route path="/customers/:id" element={<CustomerDetails />} />
 
       <Route path="/inventory" element={<PermissionRoute permission="can_view_inventory"><Inventory /></PermissionRoute>} />
 

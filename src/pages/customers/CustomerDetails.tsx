@@ -1,7 +1,7 @@
 // features/customers/CustomerDetails.tsx
 import React, { useState, useEffect } from "react";
 import {
-  X,
+  ArrowLeft,
   Edit,
   Mail,
   Phone,
@@ -16,26 +16,53 @@ import {
 } from "lucide-react";
 import { Button } from "../../components/common";
 import { useModal } from "../../core/hooks/useModal";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { DateFormatEnums, formatDate } from "../../core/utils/date-format";
 import CustomerService from "../../core/services/customer";
 import { toast } from "sonner";
 import { Customer } from "../../core/types";
 import { useStore } from "../../core/contexts/StoreProvider";
+import CustomerLedger from "./CustomerLedger";
+import AddEditCustomer from "./AddEditCustomer";
+import { usePageTitle } from "../../core/hooks/usePageTitle";
 
 const CustomerDetail = () => {
-  const { modalData, modalRef } = useModal();
+  const { openModal } = useModal();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { id } = useParams<{ id: string }>();
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const entity = modalData?.entity;
-  const { user } = useStore();
-  // Initialize customer from modal data
+  const [loading, setLoading] = useState(true);
+  const { entity, user } = useStore();
+  usePageTitle(customer ? `${customer.name} · Customer` : "Customer Details");
+
   useEffect(() => {
-    if (modalData?.customer) {
-      setCustomer(modalData.customer);
-    }
-  }, [modalData]);
+    let active = true;
+    const loadCustomer = async () => {
+      setLoading(true);
+      const stateCustomer = location.state?.customer as Customer | undefined;
+      if (active) setCustomer(stateCustomer && stateCustomer.id === id ? stateCustomer : null);
+      try {
+        if (!id) throw new Error("Customer not found");
+        const response = await CustomerService.getById(id);
+        if (active && response.success && response.results) {
+          setCustomer(response.results.customer || response.results);
+        } else if (active && !stateCustomer) {
+          setCustomer(null);
+        }
+      } catch (error: any) {
+        if (active && !stateCustomer) setCustomer(null);
+        toast.error("Error", {
+          description: error.message || "Failed to load customer details",
+        });
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    loadCustomer();
+    return () => { active = false; };
+  }, [id, location.state]);
 
   // Fetch fresh customer data
   const fetchCustomerData = async () => {
@@ -45,8 +72,8 @@ const CustomerDetail = () => {
       setRefreshing(true);
       const response = await CustomerService.getById(customer.id);
 
-      if (response.success && response.results?.customer) {
-        setCustomer(response.results.customer);
+      if (response.success && response.results) {
+        setCustomer(response.results.customer || response.results);
         toast.success("Success", { description: "Customer data refreshed" });
       }
     } catch (error: any) {
@@ -59,25 +86,36 @@ const CustomerDetail = () => {
     }
   };
 
+  const handleEdit = async () => {
+    if (!customer) return;
+    const result = await openModal(AddEditCustomer, {
+      data: { customer },
+      size: "xl",
+      side: "right",
+    });
+    if (result?.success && result.customer) setCustomer(result.customer);
+  };
+
+  if (loading && !customer) {
+    return <div className="p-8 text-center text-text-light">Loading customer details…</div>;
+  }
+
   if (!customer) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <p className="text-text-light">No customer data available</p>
+      <div className="p-8 text-center">
+        <p className="text-text-light">Customer not found.</p>
+        <Button variant="ghost" onClick={() => navigate("/customers")} className="mt-3">
+          Back to Customers
+        </Button>
       </div>
     );
   }
 
-  const handleEdit = () => {
-    modalRef?.close({ action: "edit", customer });
-  };
-
   const handleViewInvoices = () => {
-    modalRef?.close();
     navigate(`/invoices?customer=${customer.id}`);
   };
 
   const handleCreateInvoice = () => {
-    modalRef?.close();
     navigate(`/invoices/create`, {
       state: {
         customer: {
@@ -91,10 +129,17 @@ const CustomerDetail = () => {
   };
 
   return (
-    <div className="max-h-[90vh] overflow-y-auto">
+    <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
       {/* Header */}
-      <div className="sticky top-0 bg-card border-b border-border px-6 py-4 flex justify-between items-center z-10">
+      <div className="bg-card border border-border rounded-xl px-5 py-4 flex flex-wrap justify-between items-center gap-4">
         <div className="flex items-center gap-3">
+          <button
+            onClick={() => navigate("/customers")}
+            className="p-2 hover:bg-background rounded-lg transition-colors"
+            aria-label="Back to customers"
+          >
+            <ArrowLeft className="w-5 h-5 text-text-light" />
+          </button>
           <div className="w-12 h-12 rounded-full bg-primary-100 flex items-center justify-center text-primary-700 font-semibold text-xl">
             {customer.name?.charAt(0).toUpperCase()}
           </div>
@@ -124,17 +169,11 @@ const CustomerDetail = () => {
               Edit
             </Button>
           )}
-          <button
-            onClick={() => modalRef?.close()}
-            className="p-2 hover:bg-background rounded-lg transition-colors"
-          >
-            <X className="w-5 h-5 text-text-light" />
-          </button>
         </div>
       </div>
 
       {/* Content */}
-      <div className="p-6 space-y-6">
+      <div className="space-y-6">
         {/* Status Badge & Info */}
         <div className="flex flex-wrap items-center gap-3">
           <span
@@ -199,7 +238,7 @@ const CustomerDetail = () => {
           <div className="bg-background p-4 rounded-lg border border-border">
             <div className="flex items-center gap-2 text-text-light mb-2">
               <CreditCard className="w-4 h-4" />
-              <span className="text-sm font-medium">Balance</span>
+              <span className="text-sm font-medium">Opening balance</span>
             </div>
             <p
               className={`text-xl font-bold ${(customer.balance || 0) > 0 ? "text-amber-600" : "text-emerald-600"}`}
@@ -208,10 +247,11 @@ const CustomerDetail = () => {
             </p>
             {customer.total_balance !== undefined && (
               <p className="text-sm text-text-light mt-1">
-                Outstanding: {entity?.currency || "GHC"}{" "}
+                Invoice balance due: {entity?.currency || "GHC"} {" "}
                 {customer.total_balance?.toFixed(2) || "0.00"}
               </p>
             )}
+            <p className="text-xs text-text-light mt-1">Invoice-by-invoice balances and payments are in the customer ledger below.</p>
           </div>
 
           {customer.address && (
@@ -235,6 +275,8 @@ const CustomerDetail = () => {
           )}
         </div>
 
+        <CustomerLedger customerName={customer.name} />
+
         {/* Notes */}
         {customer.notes && (
           <div className="bg-background p-4 rounded-lg border border-border">
@@ -242,63 +284,6 @@ const CustomerDetail = () => {
             <p className="text-text-light whitespace-pre-wrap">
               {customer.notes}
             </p>
-          </div>
-        )}
-
-        {/* Recent Invoices */}
-        {customer.recent_invoices && customer.recent_invoices.length > 0 && (
-          <div className="bg-background p-4 rounded-lg border border-border">
-            <div className="flex justify-between items-center mb-4">
-              <h3 className="font-semibold text-text">Recent Invoices</h3>
-              <button
-                onClick={handleViewInvoices}
-                className="text-sm text-primary hover:underline flex items-center gap-1"
-              >
-                View All <ExternalLink className="w-3 h-3" />
-              </button>
-            </div>
-            <div className="space-y-2">
-              {customer.recent_invoices.map((invoice) => (
-                <div
-                  key={invoice.id}
-                  className="flex justify-between items-center p-3 bg-card border border-border rounded-lg hover:bg-background transition-colors cursor-pointer"
-                  onClick={() => {
-                    modalRef?.close();
-                    navigate(`/invoices/${invoice.id}`);
-                  }}
-                >
-                  <div>
-                    <p className="font-medium text-text">{invoice.number}</p>
-                    <p className="text-xs text-text-light">
-                      {formatDate(
-                        invoice.created_at,
-                        DateFormatEnums.SHORT_DATE,
-                      )}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-semibold text-text">
-                      {invoice?.currency || "GHC"} {invoice.total.toFixed(2)}
-                    </p>
-                    <span
-                      className={`text-xs px-2 py-0.5 rounded-full ${
-                        invoice.status === "paid"
-                          ? "bg-success-10 text-success"
-                          : invoice.status === "invoiced"
-                            ? "bg-primary-10 text-primary"
-                            : invoice.status === "partially"
-                              ? "bg-info-10 text-info"
-                              : invoice.status === "overdue"
-                                ? "bg-danger-10 text-danger"
-                                : "bg-card text-text"
-                      }`}
-                    >
-                      {invoice.status}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
           </div>
         )}
 

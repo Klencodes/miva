@@ -11,6 +11,8 @@ const invoiceService = {
   getOverdue:        (page = 1, limit = 10): Promise<IResponse> => api.get('/invoices/overdue', { params: { page, limit } }),
   getByCustomer:     (customerId: string, page = 1, limit = 10): Promise<IResponse> =>
                        api.get(`/invoices/customer/${customerId}`, { params: { page, limit } }),
+  getCustomerLedger: (customerName: string, branchId?: string, page = 1, limit = 20): Promise<IResponse> =>
+                       api.get('/invoices/customer-ledger', { params: { name: customerName, branch_id: branchId, page, limit } }),
   create:            (data: Partial<Invoice>): Promise<IResponse> => api.post('/invoices', data),
   bulkCreate:        (invoices: Partial<Invoice>[]): Promise<IResponse> => api.post('/invoices/bulk', { invoices }),
   update:            (uuid: string, data: Partial<Invoice>): Promise<IResponse> => api.put(`/invoices/${uuid}`, data),

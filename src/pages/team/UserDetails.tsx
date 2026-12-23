@@ -15,9 +15,11 @@ import {
 import { Button } from "../../components/common";
 import { useModal } from "../../core/hooks/useModal";
 import { IUser } from "../../core/types";
+import { useStore } from "../../core/contexts/StoreProvider";
 
 const UserDetail = () => {
   const { modalData, modalRef } = useModal();
+  const { user: currentUser } = useStore();
   const user = modalData?.user;
   if (!user) {
     return null;
@@ -119,14 +121,16 @@ const UserDetail = () => {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            onClick={()=>handleEdit(user)}
-            className="flex items-center gap-2"
-            size="sm"
-          >
-            <Edit className="w-4 h-4" />
-            Edit
-          </Button>
+          {currentUser?.permissions?.can_edit_users && (
+            <Button
+              onClick={() => handleEdit(user)}
+              className="flex items-center gap-2"
+              size="sm"
+            >
+              <Edit className="w-4 h-4" />
+              Edit
+            </Button>
+          )}
           <button
             onClick={() => modalRef?.close()}
             className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
