@@ -72,7 +72,7 @@ const Invoicing = () => {
     const colors: Record<string, string> = {
       invoiced: 'bg-emerald-100 text-emerald-700',
       quoted: 'bg-amber-100 text-amber-700',
-      draft: 'bg-slate-100 text-slate-700',
+      proforma: 'bg-slate-100 text-slate-700',
       cancelled: 'bg-red-100 text-red-700',
       paid: 'bg-emerald-100 text-emerald-700',
       partially: 'bg-amber-100 text-amber-700',
@@ -162,7 +162,7 @@ const Invoicing = () => {
   };
 
   const handleFilter = (filter: string) => {
-    const statusValues = ['all', 'invoiced', 'quoted', 'draft', 'cancelled', 'paid', 'partially', 'overdue'];
+    const statusValues = ['all', 'invoiced', 'quoted', 'proforma', 'cancelled', 'paid', 'partially', 'overdue'];
     const paymentValues = ['all', 'Paid', 'Partial', 'Unpaid'];
 
     if (statusValues.includes(filter)) {
@@ -286,7 +286,7 @@ const Invoicing = () => {
         notes: `Duplicate of ${invoice.number}${invoice.notes ? ` - ${invoice.notes}` : ""}`,
         terms: invoice.terms || "Due on Receipt",
         currency: invoice.currency || entity?.currency,
-        status: "draft" as any,
+        status: "proforma" as any,
         payments: [],
         amount_paid: 0,
       };
@@ -484,7 +484,7 @@ const Invoicing = () => {
       handler: () => onPrintInvoice(item),
     });
 
-    if (user?.permissions?.can_edit_invoice && (item.status === 'draft' || item.status === 'quoted')) {
+    if (user?.permissions?.can_edit_invoice && (item.status === 'proforma' || item.status === 'quoted')) {
       actions.push({
         title: 'Edit',
         icon: 'edit',
@@ -517,7 +517,7 @@ const Invoicing = () => {
     //   });
     // }
 
-    if (user?.permissions?.can_edit_invoice && item.status !== 'cancelled' && item.status !== 'draft') {
+    if (user?.permissions?.can_edit_invoice && item.status !== 'cancelled' && item.status !== 'proforma') {
       actions.push({
         title: 'Cancel Invoice',
         icon: 'delete',
@@ -526,7 +526,7 @@ const Invoicing = () => {
       });
     }
 
-    if (user?.permissions?.can_delete_invoice && (item.status === 'draft' || item.status === 'quoted')) {
+    if (user?.permissions?.can_delete_invoice && (item.status === 'proforma' || item.status === 'quoted')) {
       actions.push({
         title: 'Delete',
         icon: 'delete',
@@ -543,7 +543,7 @@ const Invoicing = () => {
     { value: 'all', label: 'All Statuses' },
     { value: 'invoiced', label: 'Invoiced' },
     { value: 'quoted', label: 'Quoted' },
-    { value: 'draft', label: 'Draft' },
+    { value: 'proforma', label: 'Proforma' },
     { value: 'cancelled', label: 'Cancelled' },
     { value: 'paid', label: 'Paid' },
     { value: 'partially', label: 'Partially Paid' },

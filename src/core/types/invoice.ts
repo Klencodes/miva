@@ -43,7 +43,7 @@ export interface Invoice {
 
 export type InvoicePaymentStatus = "unpaid" | "paid" | "overdue" | "partially"
 export type DiscountType = "percentage" | "fixed";
-export type InvStatus = "draft" | "quoted" | "invoiced" | "cancelled"
+export type InvStatus = "proforma" | "quoted" | "invoiced" | "cancelled"
 
 export interface InvoiceItem {
   id: string;

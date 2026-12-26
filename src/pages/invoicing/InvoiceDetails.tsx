@@ -61,16 +61,16 @@ const InvoiceDetails = () => {
         ? "UNPAID"
         : invoice?.payment_status === "partially"
           ? "PARTIALLY"
-          : "DRAFT";
+          : "PROFORMA";
   const statusWatermarkText =
     invoice?.status === "invoiced"
       ? "INVOICED"
-      : invoice?.status === "draft"
-        ? "DRAFT"
+      : invoice?.status === "proforma"
+        ? "PROFORMA"
         : invoice?.status === "quoted"
           ? "QUOTED"
           : "CANCELLED";
-  const watermarkText = entity?.metadata?.invoice_watermark ? entity?.metadata?.invoice_watermark : `${statusWatermarkText} ${paymentWatermarkText}`;
+  const watermarkText = entity?.metadata?.invoice_watermark ? entity?.metadata?.invoice_watermark : `${statusWatermarkText}`;
 
   // Load invoice
   useEffect(() => {
@@ -266,7 +266,7 @@ const InvoiceDetails = () => {
         notes: `Duplicate of ${invoice.number}${invoice.notes ? ` - ${invoice.notes}` : ""}`,
         terms: invoice.terms || "Due on Receipt",
         currency: invoice.currency || "GHC",
-        status: "draft" as any,
+        status: "proforma" as any,
         payments: [],
         amount_paid: 0,
       };
@@ -353,12 +353,12 @@ const InvoiceDetails = () => {
 
   const getStatusBadge = (status: string) => {
     const config = {
-      draft: { color: "bg-background text-text", label: "Draft" },
+      proforma: { color: "bg-background text-text", label: "PROFORMA" },
       quoted: { color: "bg-primary-5 text-primary", label: "Quoted" },
       invoiced: { color: "bg-success-5 text-success", label: "Invoiced" },
       cancelled: { color: "bg-danger-5 text-danger", label: "Cancelled" },
     };
-    const configItem = config[status as keyof typeof config] || config.draft;
+    const configItem = config[status as keyof typeof config] || config.proforma;
     return (
       <span
         className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${configItem.color}`}
@@ -437,9 +437,9 @@ const InvoiceDetails = () => {
     );
   }
 
-  const canEdit = user?.permissions?.can_edit_invoice && (invoice.status === "draft" || invoice.status === "quoted");
+  const canEdit = user?.permissions?.can_edit_invoice && (invoice.status === "proforma" || invoice.status === "quoted");
   const canDelete = user?.permissions?.can_delete_invoice && (
-    invoice.status === "draft" ||
+    invoice.status === "proforma" ||
     invoice.status === "quoted" ||
     invoice.status === "cancelled");
   const canMakePayment = user?.permissions?.can_edit_invoice && (
@@ -560,14 +560,19 @@ const InvoiceDetails = () => {
           className="bg-white border border-border rounded-xl shadow-sm overflow-hidden print:shadow-none print:border print:rounded-none relative"
         >
           {/* Watermark */}
-          {watermarkText && (
-            <div className="watermark-container absolute inset-0 pointer-events-none overflow-hidden print:block hidden">
-              <div className="watermark-text absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-45 text-[80px] font-bold text-black/5 whitespace-nowrap tracking-[8px] uppercase print:text-[100px] print:text-black/5 select-none">
-                {watermarkText}
-              </div>
-            </div>
-          )}
+         {(watermarkText || invoice.status === "proforma") && (
+  <div className="watermark-container absolute inset-0 pointer-events-none overflow-hidden print:block hidden">
+    <div className="watermark-text absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-45 text-[80px] font-bold text-black/5 whitespace-nowrap tracking-[8px] uppercase print:text-[100px] print:text-black/5 select-none">
+      {invoice.status === "proforma" ? "PROFORMA" : watermarkText}
+    </div>
 
+    {invoice.status === "proforma" && (
+      <div className="absolute top-[60%] left-1/2 -translate-x-1/2 -rotate-45 text-[45px] font-bold text-red-500/10 uppercase tracking-[5px] print:text-red-500/10">
+        UNPAID
+      </div>
+    )}
+  </div>
+)}
           <div className="p-6 print:p-8 bg-card relative z-10">
             <div className="max-w-4xl mx-auto">
               {/* Invoice Header */}

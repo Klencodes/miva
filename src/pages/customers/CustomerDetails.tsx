@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from "react";
 import {
   ArrowLeft, Edit, Mail, Phone, MapPin, CreditCard, Building,
-  FileText, Calendar, User, RefreshCw, ExternalLink,
+  FileText, Calendar, User, RefreshCw,
   Wallet, BookOpen, Info,
 } from "lucide-react";
 import { Button } from "../../components/common";

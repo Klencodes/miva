@@ -73,7 +73,7 @@ export interface DashboardStats {
     total: number;
   };
   invoice_status_breakdown: {
-    draft: { count: number; amount: number };
+    proforma: { count: number; amount: number };
     invoiced: { count: number; amount: number };
     partially: { count: number; amount: number };
     paid: { count: number; amount: number };

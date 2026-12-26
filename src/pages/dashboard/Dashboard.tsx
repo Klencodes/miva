@@ -335,8 +335,8 @@ const Dashboard: React.FC = () => {
       bg: "bg-rose-50",
       bar: "bg-rose-500",
     },
-    draft: {
-      label: "Draft",
+    proforma: {
+      label: "Proforma",
       icon: FileText,
       color: "text-slate-600",
       bg: "bg-slate-50",
@@ -725,7 +725,7 @@ const Dashboard: React.FC = () => {
                       "invoiced",
                       "partially",
                       "overdue",
-                      "draft",
+                      "proforma",
                       "quoted",
                       "cancelled",
                     ].indexOf(statusA) -
@@ -734,7 +734,7 @@ const Dashboard: React.FC = () => {
                       "invoiced",
                       "partially",
                       "overdue",
-                      "draft",
+                      "proforma",
                       "quoted",
                       "cancelled",
                     ].indexOf(statusB),
@@ -742,7 +742,7 @@ const Dashboard: React.FC = () => {
                 .map(([status, data]) => {
                   const total = invoices.total_invoices || 1;
                   const percentage = (data.count / total) * 100;
-                  const config = statusConfig[status] || statusConfig.draft;
+                  const config = statusConfig[status] || statusConfig.proforma;
                   const Icon = config.icon;
                   return (
                     <div key={status} className="group">

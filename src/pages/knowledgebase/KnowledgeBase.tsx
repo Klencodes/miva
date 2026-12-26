@@ -228,7 +228,7 @@ const ArticleInvoices = () => (
           <li>Add items from inventory</li>
           <li>Apply discounts and taxes</li>
           <li>Set payment terms</li>
-          <li>Save as draft or finalise</li>
+          <li>Save as proforma or finalise</li>
         </ul>
       </div>
       <div className="border border-border rounded-lg p-4">

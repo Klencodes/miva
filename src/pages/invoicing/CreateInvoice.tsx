@@ -578,7 +578,7 @@ const CreateInvoice = () => {
   };
 
   // Submit invoice
-  const handleSubmit = async (status: "draft" | "invoiced" = "invoiced") => {
+  const handleSubmit = async (status: "proforma" | "invoiced" = "invoiced") => {
     if (items.length === 0) {
       toast.error("Validation Error", {
         description: "Please add at least one item",
@@ -660,8 +660,8 @@ const CreateInvoice = () => {
         const invoice = response.results;
         toast.success("Success", {
           description:
-            status === "draft"
-              ? `Draft invoice ${invoice.number} saved!`
+            status === "proforma"
+              ? `Proforma invoice ${invoice.number} saved!`
               : `Invoice ${invoice?.number} ${isEditing ? "updated" : "created"} successfully!`,
         });
         navigate(`/invoices/${invoice.id}`, {
@@ -1363,8 +1363,8 @@ const CreateInvoice = () => {
               Cancel
             </Button>
             <div className="flex gap-3 flex-wrap">
-              <Button onClick={() => handleSubmit("draft")} variant="ghost" disabled={loading}>
-                Save Draft
+              <Button onClick={() => handleSubmit("proforma")} variant="ghost" disabled={loading}>
+                Save Proforma
               </Button>
               <Button onClick={() => handleSubmit("invoiced")} disabled={loading || items.length === 0}>
                 {loading ? (

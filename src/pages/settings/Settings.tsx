@@ -971,7 +971,7 @@ const SettingsPage: React.FC = () => {
             label="Watermark Text"
             value={invoiceSettings.watermark}
             onChange={(v: any) => handleInvoiceChange("watermark", v)}
-            placeholder="PAID, DRAFT, COPY…"
+            placeholder="PAID, PROFORMA, COPY…"
           />
         </FieldGrid>
       </SectionCard>
